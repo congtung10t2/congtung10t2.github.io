@@ -1,9 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import './index.css';
 import App from './App';
-import Anniversary from './pages/Anniversary';
+import Game from './pages/Game';
 import reportWebVitals from './reportWebVitals';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
@@ -12,7 +12,8 @@ root.render(
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<App />} />
-        <Route path="/anniversary" element={<Anniversary />} />
+        <Route path="/game" element={<Game />} />
+        <Route path="/anniversary" element={<Navigate to="/game" replace />} />
       </Routes>
     </BrowserRouter>
   </React.StrictMode>

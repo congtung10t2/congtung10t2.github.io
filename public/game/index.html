@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>PokéLands 3D — Adventure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { overflow:hidden; font-family:'Press Start 2P','Courier New',monospace; background:#000; }
+  canvas { display:block; }
+
+  .cbox{
+    position:absolute; background:#f8f8f0; color:#222;
+    border:4px solid #222; border-radius:10px; padding:10px 12px;
+    box-shadow:0 3px 0 rgba(0,0,0,.45);
+    font-size:10px; line-height:1.9; z-index:8;
+  }
+
+  #hud{ top:12px; left:12px; min-width:264px; }
+  #hud h3{ font-size:11px; margin-bottom:8px; }
+  .tmRow{ display:flex; align-items:center; gap:8px; margin:8px 0; }
+  .tmRow.act{ color:#c99700; }
+  .tmPic{ width:28px; height:28px; flex:none; }
+  .tmInfo{ flex:1; min-width:0; }
+  .tmHead{ display:flex; justify-content:space-between; gap:6px; font-size:9px; }
+  .miniHp{ height:9px; background:#3a3a3a; border:2px solid #222; border-radius:5px; overflow:hidden; margin-top:4px; }
+  .miniFill{ height:100%; transition:width .4s ease; }
+  .tmHp{ font-size:8px; color:#555; flex:none; }
+
+  #quest{ top:12px; right:12px; width:240px; font-size:8px; line-height:2; }
+  #controls{ bottom:12px; left:12px; font-size:8px; }
+  #prompt{ bottom:150px; left:50%; transform:translateX(-50%); display:none; font-size:10px; animation:pulse 1s infinite; }
+  @keyframes pulse{ 50%{ opacity:.45; } }
+  #dlg{ left:50%; bottom:14px; transform:translateX(-50%); width:min(900px,94vw); min-height:100px;
+    display:none; font-size:12px; line-height:1.9; z-index:12; }
+  #zone{ position:absolute; top:24px; left:50%; transform:translateX(-50%); font-size:12px; color:#fff;
+    background:rgba(20,30,60,.8); padding:10px 18px; border:3px solid #f8d030; border-radius:8px;
+    opacity:0; transition:opacity .6s; z-index:9; pointer-events:none; white-space:nowrap; }
+  #zone.on{ opacity:1; }
+  #mini{ position:absolute; right:12px; bottom:12px; width:170px; height:170px; border:4px solid #222;
+    border-radius:8px; z-index:8; display:none; background:#000; }
+  #fade{ position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .3s; z-index:40; }
+  #fade.on{ opacity:1; }
+
+  #enemyBox{ top:14px; left:14px; width:272px; display:none; z-index:9; }
+  #playerBox{ right:14px; bottom:196px; width:272px; display:none; z-index:9; }
+  .brow{ display:flex; justify-content:space-between; align-items:center; font-size:11px; }
+  .blv{ font-size:9px; color:#444; }
+  #eType, #pType{ display:inline-block; margin:5px 0 2px; }
+  .typeBadge{ display:inline-block; font-size:8px; padding:3px 8px; border:2px solid #222; border-radius:20px; color:#222; }
+  .hpbar{ height:15px; background:#3a3a3a; border:3px solid #222; border-radius:7px; overflow:hidden; margin:6px 0 4px; }
+  .hpfill{ height:100%; width:100%; background:#55b855; transition:width .5s ease; }
+  .hptxt{ font-size:8px; color:#444; text-align:right; }
+
+  #battleBottom{
+    position:absolute; bottom:12px; left:50%; transform:translateX(-50%);
+    width:min(920px,96vw); z-index:10; display:none; gap:10px;
+  }
+  #battleBottom.show{ display:flex; }
+  #msgBox{ position:relative; flex:1; min-height:128px; font-size:12px; display:flex; align-items:center; }
+  #menuBox{ width:284px; flex:none; display:flex; flex-direction:column; gap:8px; }
+  .menuGrid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .mbtn{
+    font-family:inherit; font-size:10px; line-height:1.6;
+    background:#f8f8f0; color:#222; border:3px solid #222; border-radius:8px;
+    padding:12px 8px; cursor:pointer; text-align:center;
+    box-shadow:0 3px 0 rgba(0,0,0,.35);
+  }
+  .mbtn:hover:not(:disabled){ background:#ffe98a; }
+  .mbtn:active:not(:disabled){ transform:translateY(2px); box-shadow:none; }
+  .mbtn:disabled{ opacity:.4; cursor:default; }
+  .mbtn small{ display:block; font-size:8px; color:#666; margin-top:5px; }
+  .mbtn.wide{ grid-column:1 / -1; }
+  .pmBtn{ display:flex; align-items:center; gap:7px; text-align:left; }
+  .pmBtn img{ width:26px; height:26px; flex:none; }
+  .pmBtn span{ min-width:0; }
+
+  #vsIntro{
+    inset:0; display:none; align-items:center; justify-content:center;
+    position:absolute; z-index:15; background:rgba(8,12,30,.55);
+    font-size:64px; color:#f8d030; letter-spacing:10px;
+    text-shadow:4px 4px 0 #1a1a1a,-3px 3px 0 #1a1a1a,3px -3px 0 #1a1a1a,-3px -3px 0 #1a1a1a;
+  }
+
+  #title{
+    inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:radial-gradient(ellipse at 50% 30%, #16386e 0%, #0a1a38 70%);
+    z-index:20; position:absolute; color:#fff; text-align:center; overflow-y:auto; padding:24px;
+  }
+  #title h1{
+    font-size:38px; color:#f8d030; margin-bottom:12px;
+    text-shadow:4px 4px 0 #14306e,-2px 2px 0 #14306e,2px -2px 0 #14306e,-2px -2px 0 #14306e;
+  }
+  #title .sub{ font-size:10px; color:#9fc3ff; margin-bottom:26px; }
+  #starterPick{ display:flex; gap:14px; margin:16px 0; flex-wrap:wrap; justify-content:center; }
+  .starterCard{
+    width:176px; padding:12px 10px 14px; border-radius:12px; cursor:pointer;
+    background:#f8f8f0; border:4px solid #222; text-align:center; color:#222;
+    box-shadow:0 4px 0 rgba(0,0,0,.4);
+    transition:transform .15s, box-shadow .15s;
+  }
+  .starterCard:hover{ transform:translateY(-4px); }
+  .starterCard.sel{
+    border-color:#f8d030;
+    box-shadow:0 0 0 3px #f8d030, 0 10px 20px rgba(248,208,48,.4);
+    transform:translateY(-6px) scale(1.03);
+  }
+  .starterCard img{ width:120px; height:120px; }
+  .noImg{ font-size:46px; line-height:120px; }
+  .starterCard b{ display:block; font-size:11px; margin:6px 0 7px; }
+  .starterCard .mvs{ font-size:8px; color:#555; margin-top:8px; line-height:1.9; }
+  #pickHint{ color:#f8d030; font-size:10px; margin-top:10px; animation:pulse 1s infinite; }
+  #startBtn{
+    font-family:inherit; font-size:14px; margin-top:18px; padding:16px 32px;
+    background:#f8d030; color:#222; border:4px solid #222; border-radius:10px;
+    cursor:pointer; box-shadow:0 4px 0 rgba(0,0,0,.4);
+  }
+  #startBtn:hover:not(:disabled){ background:#ffe066; }
+  #startBtn:active:not(:disabled){ transform:translateY(3px); box-shadow:none; }
+  #startBtn:disabled{ opacity:.45; cursor:default; }
+  .credit{ margin-top:26px; font-size:7px; color:#5f7fb0; line-height:2.2; }
+
+  @media (max-width:760px){
+    #battleBottom{ flex-direction:column; }
+    #menuBox{ width:100%; }
+    #playerBox{ bottom:auto; top:120px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="title">
+  <h1>POKÉLANDS 3D</h1>
+  <p class="sub">An adventure across the land</p>
+  <p>Choose your starter partner!</p>
+  <div id="starterPick"></div>
+  <p id="pickHint">Pick a starter to continue...</p>
+  <button id="startBtn" disabled>START ADVENTURE</button>
+  <p class="credit">Fan-made demo. Pokémon and all related names are trademarks of<br>Nintendo / Game Freak. This project is not affiliated with them.</p>
+</div>
+
+<div id="hud" class="cbox">
+  <h3>PARTY</h3>
+  <div id="team"></div>
+</div>
+<div id="quest" class="cbox"></div>
+<div id="zone"></div>
+<canvas id="mini" width="170" height="170"></canvas>
+<div id="controls" class="cbox">WASD / Arrows move &nbsp;•&nbsp; E talk &nbsp;•&nbsp; walk into doors to enter</div>
+<div id="prompt" class="cbox"></div>
+<div id="dlg" class="cbox"><span id="dlgText"></span></div>
+<div id="fade"></div>
+
+<div id="vsIntro">VS</div>
+
+<div id="enemyBox" class="cbox">
+  <div class="brow"><b id="eName"></b><span class="blv" id="eLvl"></span></div>
+  <span id="eType"></span>
+  <div class="hpbar"><div class="hpfill" id="eHp"></div></div>
+  <div class="hptxt" id="eHpTxt"></div>
+</div>
+
+<div id="playerBox" class="cbox">
+  <div class="brow"><b id="pName"></b><span class="blv" id="pLvl"></span></div>
+  <span id="pType"></span>
+  <div class="hpbar"><div class="hpfill" id="pHp"></div></div>
+  <div class="hptxt" id="pHpTxt"></div>
+</div>
+
+<div id="battleBottom">
+  <div id="msgBox" class="cbox"><span id="blog"></span></div>
+  <div id="menuBox">
+    <div id="mainMenu" class="menuGrid">
+      <button class="mbtn" id="fightBtn">FIGHT</button>
+      <button class="mbtn" id="ballBtn">BALL</button>
+      <button class="mbtn" id="switchBtn">POKéMON</button>
+      <button class="mbtn" id="runBtn">RUN</button>
+    </div>
+    <div id="moveMenu" class="menuGrid" style="display:none"></div>
+    <div id="partyMenu" class="menuGrid" style="display:none"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ================= DATA =================
+const TYPES = {
+  fire:    { icon:'🔥', color:0xf08030, css:'#f08030', moves:[{n:'Ember',p:40,pp:25,fx:'ember'},{n:'Fire Fang',p:60,pp:15,fx:'firefang'}] },
+  water:   { icon:'💧', color:0x6890f0, css:'#6890f0', moves:[{n:'Bubble',p:40,pp:30,fx:'bubble'},{n:'Aqua Jet',p:55,pp:20,fx:'aquajet'}] },
+  grass:   { icon:'🌿', color:0x78c850, css:'#78c850', moves:[{n:'Vine Whip',p:45,pp:25,fx:'vinewhip'},{n:'Razor Leaf',p:55,pp:25,fx:'razorleaf'}] },
+  electric:{ icon:'⚡', color:0xf8d030, css:'#f8d030', moves:[{n:'Thunder Shock',p:40,pp:30,fx:'thundershock'},{n:'Thunderbolt',p:70,pp:15,fx:'thunderbolt'}] },
+  normal:  { icon:'⭐', color:0xa8a878, css:'#a8a878', moves:[{n:'Quick Attack',p:40,pp:30,fx:'quick'},{n:'Body Slam',p:60,pp:15,fx:'bodyslam'}] },
+};
+const CHART = { fire:{grass:2,water:.5}, water:{fire:2,grass:.5}, grass:{water:2,fire:.5},
+  electric:{water:2,grass:.5} };
+const SPECIES = [
+  { id:'pikachu',    name:'Pikachu',   type:'electric' },
+  { id:'charmander', name:'Charmander',type:'fire'     },
+  { id:'squirtle',   name:'Squirtle',  type:'water'    },
+  { id:'bulbasaur',  name:'Bulbasaur', type:'grass'    },
+  { id:'rattata',    name:'Rattata',   type:'normal'   },
+  { id:'pidgey',     name:'Pidgey',    type:'normal'   },
+];
+const STARTERS = SPECIES.slice(0,4);
+let chosenStarter = null;
+const speciesById = id => SPECIES.find(s => s.id === id);
+
+function mkMon(sp, lvl){
+  const maxHp = 110 + lvl*14;      // long, drawn-out fights
+  return { sp, name:sp.name, type:sp.type, level:lvl, maxHp, hp:maxHp,
+    moves:[{n:'Tackle',p:40,pp:35,ppMax:35,fx:'tackle'},
+           ...TYPES[sp.type].moves.map(m=>({n:m.n, p:m.p, pp:m.pp, ppMax:m.pp, fx:m.fx}))] };
+}
+
+// ================= RENDERER / SHARED =================
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 500);
+const clock = new THREE.Clock();
+const keys = {};
+const $ = id => document.getElementById(id);
+
+const _mats = {};
+function lam(c){ return _mats[c] || (_mats[c] = new THREE.MeshLambertMaterial({ color:c })); }
+const GEO = {
+  trunk: new THREE.CylinderGeometry(.35,.5,2.2,7),
+  cone: [2.2,1.65,1.1].map(r => new THREE.ConeGeometry(r,1.8,8)),
+  tuft: new THREE.ConeGeometry(.16,.55,4),
+  rock: new THREE.DodecahedronGeometry(.7,0),
+  mtn: new THREE.ConeGeometry(18,38,7),
+};
+function bx(w,h,d,c,x,y,z,parent){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), lam(c));
+  m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+
+// ================= MAP LAYOUT =================
+const HALF = 150;                 // map runs -150..150 on x and z
+const S = 1024/(HALF*2);          // canvas pixels per world unit
+const WALL_H = 3.2;
+const OAK  = { x:0,  z:0, flat:22 };     // starting town
+const MIST = { x:95, z:0, flat:26 };     // big city to the east
+const LAKE = { x0:28, x1:52, z0:-14, z1:14 };
+const ROADS = [
+  [0,-5, 0,-84],        // north: to Route 1
+  [0,0, 114,0],         // east: over the lake bridge to Mistport
+  [0,0, -74,0],         // west: into the forest
+];
+const BUILDINGS = [
+  { id:'lab',     name:'PROF. LAB', x:-14, z:8,   w:8,  d:7, h:3.2, wall:0xf3e7c9, roof:0x3f7fd9, kind:'home',   npc:'prof'  },
+  { id:'house1',  name:'HOUSE',     x:14,  z:8,   w:7,  d:7, h:3,   wall:0xf9d6a8, roof:0xc0392b, kind:'home',   npc:'lass'  },
+  { id:'house2',  name:'HOUSE',     x:-14, z:-10, w:7,  d:7, h:3,   wall:0xd9f0ff, roof:0x8e5b2c, kind:'home',   npc:'old'   },
+  { id:'center1', name:'POKÉ CENTER', x:14, z:-12, w:9, d:7, h:3.6, wall:0xffffff, roof:0xe53935, kind:'center', npc:'nurse' },
+  { id:'house3',  name:'HOUSE',     x:86,  z:-9,  w:7,  d:7, h:3,   wall:0xe6f5c9, roof:0x6d4c41, kind:'home',   npc:'kid'   },
+  { id:'center2', name:'POKÉ CENTER', x:84, z:9,  w:9,  d:7, h:3.6, wall:0xffffff, roof:0xe53935, kind:'center', npc:'nurse' },
+  { id:'gym',     name:'GYM',       x:110, z:9,  w:11, d:9, h:4.4, wall:0x9fb8d9, roof:0x1e88e5, kind:'gym',    npc:'coral' },
+];
+// each door sits just in front of its building, facing the nearest road, and gets a short path to it
+for(const b of BUILDINGS){
+  b.face = b.z > 0 ? -1 : 1;
+  b.doorX = b.x;
+  b.doorZ = b.z + b.face*(b.d/2 + 1.8);
+  ROADS.push([b.doorX, b.doorZ, b.doorX, 0]);
+}
+// tall grass: wild Pokémon only appear here
+const GRASS_ZONES = [
+  { x:-14, z:-44, r:9,  pool:['pidgey','rattata','charmander'], lv:[3,6] },
+  { x:14,  z:-62, r:10, pool:['pidgey','rattata','charmander'], lv:[3,6] },
+  { x:-68, z:-18, r:10, pool:['bulbasaur','rattata','pikachu'], lv:[4,7] },
+  { x:-58, z:16,  r:9,  pool:['bulbasaur','rattata','pikachu'], lv:[4,7] },
+  { x:72,  z:-22, r:9,  pool:['squirtle','pidgey','pikachu'],   lv:[6,9] },
+  { x:74,  z:24,  r:8,  pool:['squirtle','pidgey','pikachu'],   lv:[6,9] },
+];
+const NO_SPAWN = [{x:0,z:-72,r:6},{x:-64,z:-4,r:5},{x:7,z:-8,r:3},{x:91,z:-2,r:3}];
+const ROCKS = [[58,-66],[63,-70],[60,-75],[66,-64]];
+
+// ================= TERRAIN =================
+function distSeg(px,pz,x1,z1,x2,z2){
+  const dx=x2-x1, dz=z2-z1;
+  const t = Math.max(0, Math.min(1, ((px-x1)*dx + (pz-z1)*dz) / (dx*dx + dz*dz || 1)));
+  return Math.hypot(px-(x1+t*dx), pz-(z1+t*dz));
+}
+function roadDist(x,z){
+  let d = 1e9;
+  for(const r of ROADS) d = Math.min(d, distSeg(x,z,r[0],r[1],r[2],r[3]));
+  return d;
+}
+function lakeDist(x,z){
+  const dx = Math.max(LAKE.x0-x, 0, x-LAKE.x1), dz = Math.max(LAKE.z0-z, 0, z-LAKE.z1);
+  return Math.hypot(dx,dz);
+}
+function inLake(x,z){ return x > LAKE.x0 && x < LAKE.x1 && z > LAKE.z0 && z < LAKE.z1; }
+function baseHill(x,z){
+  return 2.4*Math.sin(x*.035+1.3)*Math.cos(z*.03) + 1.6*Math.sin(z*.07 - x*.025) + .8*Math.cos((x+z)*.11);
+}
+function heightAtWorld(x,z){
+  if(inLake(x,z)) return -1.2;
+  const d = Math.min(roadDist(x,z)-2,
+                     Math.hypot(x-OAK.x, z-OAK.z) - OAK.flat,
+                     Math.hypot(x-MIST.x, z-MIST.z) - MIST.flat,
+                     lakeDist(x,z) - 3);
+  return baseHill(x,z) * Math.max(0, Math.min(1, d/18));
+}
+
+function hex(c){ return '#' + c.toString(16).padStart(6,'0'); }
+let GROUND_CV = null;
+function paintGround(){
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024;
+  const g = cv.getContext('2d');
+  const P = v => (v + HALF) * S;
+  g.fillStyle = '#5fa843'; g.fillRect(0,0,1024,1024);
+  for(let i=0;i<3000;i++){
+    g.fillStyle = Math.random()<.5 ? 'rgba(40,90,30,.22)' : 'rgba(170,220,110,.2)';
+    g.beginPath(); g.arc(Math.random()*1024, Math.random()*1024, 2+Math.random()*6, 0, Math.PI*2); g.fill();
+  }
+  for(const z of GRASS_ZONES){
+    const gr = g.createRadialGradient(P(z.x),P(z.z),0,P(z.x),P(z.z),z.r*S);
+    gr.addColorStop(0,'rgba(25,80,20,.95)'); gr.addColorStop(1,'rgba(25,80,20,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(P(z.x),P(z.z),z.r*S,0,Math.PI*2); g.fill();
+  }
+  g.fillStyle = '#e6d59a';
+  g.fillRect(P(LAKE.x0-1.5), P(LAKE.z0-1.5), (LAKE.x1-LAKE.x0+3)*S, (LAKE.z1-LAKE.z0+3)*S);
+  g.fillStyle = '#3a8fd6';
+  g.fillRect(P(LAKE.x0), P(LAKE.z0), (LAKE.x1-LAKE.x0)*S, (LAKE.z1-LAKE.z0)*S);
+  g.lineCap = 'round';
+  const stroke = (r, w, col) => { g.strokeStyle = col; g.lineWidth = w*S; g.beginPath();
+    g.moveTo(P(r[0]),P(r[1])); g.lineTo(P(r[2]),P(r[3])); g.stroke(); };
+  for(const r of ROADS) stroke(r, 5.6, '#b58d4e');
+  for(const r of ROADS) stroke(r, 4, '#dcb878');
+  g.fillStyle = '#9a6a35'; g.fillRect(P(LAKE.x0), P(-3), (LAKE.x1-LAKE.x0)*S, 6*S);     // bridge planks
+  for(const t of [OAK, MIST]){ g.fillStyle = '#e0c28a'; g.beginPath(); g.arc(P(t.x),P(t.z),6*S,0,Math.PI*2); g.fill(); }
+  const fl = ['#ffffff','#ffe066','#ff8fb1','#c39bff'];
+  for(let i=0;i<700;i++){ g.fillStyle = fl[i%4]; g.fillRect(Math.random()*1024, Math.random()*1024, 3, 3); }
+  for(const b of BUILDINGS){ g.fillStyle = hex(b.roof); g.fillRect(P(b.x-b.w/2), P(b.z-b.d/2), b.w*S, b.d*S); }
+  return cv;
+}
+GROUND_CV = paintGround();
+
+// ================= POKÉMON MODELS (built facing -Z) =================
+function add(g, geo, color, x=0, y=0, z=0, rx=0, ry=0, rz=0, sx=1, sy=1, sz=1){
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+  m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.scale.set(sx,sy,sz);
+  m.castShadow = true; g.add(m);
+  return m;
+}
+const SPH = (r,w=14,h=14) => new THREE.SphereGeometry(r,w,h);
+const CON = (r,h,s=10) => new THREE.ConeGeometry(r,h,s);
+const CYL = (rt,rb,h,s=10) => new THREE.CylinderGeometry(rt,rb,h,s);
+const BOX = (w,h,d) => new THREE.BoxGeometry(w,h,d);
+
+function buildPikachu(g){
+  const Y=0xffd93b, BR=0x8b5e34, RD=0xe3350d, BK=0x1a1a1a;
+  add(g, SPH(.5,18,18), Y, 0,.55,0, 0,0,0, 1,.92,.88);
+  add(g, SPH(.52,18,18), Y, 0,1.32,-.05);
+  for(const s of [-1,1]){
+    add(g, CON(.13,.8), Y, .28*s,1.9,0, 0,0,-.38*s);
+    add(g, CON(.085,.3), BK, .42*s,2.22,0, 0,0,-.38*s);
+    add(g, SPH(.085,10,10), BK, .2*s,1.42,-.5);
+    add(g, SPH(.03,8,8), 0xffffff, .2*s+.03,1.47,-.56);
+    add(g, SPH(.13,12,12), RD, .36*s,1.2,-.38, 0,0,0, 1,1,.45);
+    add(g, CYL(.07,.09,.34,8), Y, .42*s,.72,-.1, 0,0,-.6*s);
+    add(g, SPH(.15,10,10), Y, .26*s,.14,-.05, 0,0,0, 1,.75,1.2);
+  }
+  add(g, SPH(.03,8,8), BK, 0,1.28,-.56);
+  add(g, BOX(.07,.3,.06), BR, .16,.86,.3, -.55,0,0);
+  add(g, BOX(.07,.3,.06), BR, -.16,.86,.3, -.55,0,0);
+  add(g, BOX(.12,.32,.09), BR, 0,.6,.48, 0,0,-.4);
+  add(g, BOX(.13,.42,.09), Y, .12,.95,.5, 0,0,.55);
+  add(g, BOX(.13,.42,.09), Y, .02,1.32,.5, 0,0,-.5);
+  add(g, BOX(.12,.34,.08), Y, .16,1.62,.5, 0,0,.2);
+}
+function buildCharmander(g){
+  const O=0xf08030, CR=0xffe0b2, EY=0x2a4d9b;
+  add(g, SPH(.48,18,18), O, 0,.5,0, 0,0,0, 1,.95,.9);
+  add(g, SPH(.5,18,18), O, 0,1.28,-.05);
+  add(g, SPH(.4), CR, 0,.55,-.28, 0,0,0, .8,.85,.5);
+  for(const s of [-1,1]){
+    add(g, SPH(.08,10,10), EY, .2*s,1.38,-.48);
+    add(g, SPH(.03,8,8), 0xffffff, .2*s+.03,1.42,-.54);
+    add(g, SPH(.1,10,10), O, .4*s,.72,-.12);
+    add(g, SPH(.15,10,10), O, .24*s,.13,-.02, 0,0,0, 1,.75,1.25);
+  }
+  add(g, SPH(.025,8,8), 0x222222, 0,1.24,-.55);
+  add(g, CYL(.07,.13,.95), O, 0,.7,.52, .85,0,0);
+  const flame = new THREE.Group();
+  const fo = new THREE.Mesh(CON(.16,.42), new THREE.MeshLambertMaterial({ color:0xff7043 }));
+  fo.position.y = .06; fo.castShadow = true; flame.add(fo);
+  const fi = new THREE.Mesh(CON(.08,.26), new THREE.MeshLambertMaterial({ color:0xffd54f }));
+  fi.castShadow = true; flame.add(fi);
+  flame.position.set(0,1.14,.92);
+  g.add(flame);
+  g.userData.flame = flame;
+}
+function buildSquirtle(g){
+  const B=0x6890f0, SH=0xb87a3d, CR=0xf5e6c8, BK=0x1a1a1a;
+  add(g, SPH(.48,18,18), B, 0,.5,0, 0,0,0, 1,.95,.9);
+  add(g, SPH(.46,18,18), B, 0,1.28,-.05);
+  add(g, SPH(.55,18,18), SH, 0,.62,.3, 0,0,0, 1,.95,.72);
+  add(g, SPH(.38), CR, 0,.55,-.3, 0,0,0, .8,.85,.5);
+  for(const s of [-1,1]){
+    add(g, SPH(.08,10,10), BK, .19*s,1.38,-.44);
+    add(g, SPH(.03,8,8), 0xffffff, .19*s+.03,1.42,-.5);
+    add(g, SPH(.09,10,10), B, .4*s,.72,-.12);
+    add(g, SPH(.14,10,10), B, .22*s,.13,-.02, 0,0,0, 1,.75,1.25);
+  }
+  add(g, CON(.12,.34,8), B, 0,.5,.72, 1.1,0,0);
+}
+function buildBulbasaur(g){
+  const T=0x5db6a4, SP=0x3f8f7d, BU=0x78c850, LF=0x5f9e3d, RD=0xd8433b;
+  add(g, SPH(.55,18,18), T, 0,.48,0, 0,0,0, 1.15,.8,1.25);
+  add(g, SPH(.45,18,18), T, 0,.9,-.4);
+  add(g, SPH(.42,16,16), BU, 0,1.0,.35);
+  add(g, CON(.1,.28,8), LF, .13,1.38,.35, 0,0,-.45);
+  add(g, CON(.1,.28,8), LF, -.13,1.38,.35, 0,0,.45);
+  for(const s of [-1,1]){
+    add(g, CON(.09,.24,8), T, .34*s,1.18,-.32, 0,0,-.5*s);
+    add(g, SPH(.08,10,10), RD, .18*s,.98,-.8);
+    add(g, SPH(.03,8,8), 0xffffff, .18*s+.03,1.02,-.86);
+    add(g, CYL(.11,.13,.36,8), T, .32*s,.16,-.32);
+    add(g, CYL(.11,.13,.36,8), T, .34*s,.16,.34);
+  }
+  add(g, SPH(.09,8,8), SP, .45,.62,.15, 0,0,0, 1,.5,1);
+  add(g, SPH(.09,8,8), SP, -.42,.58,-.1, 0,0,0, 1,.5,1);
+  add(g, SPH(.08,8,8), SP, .3,.75,-.35, 0,0,0, 1,.5,1);
+}
+function buildRattata(g){
+  const P=0x9e7fc0, CR=0xf2e4d0, PK=0xe8a0b4;
+  add(g, SPH(.45,18,18), P, 0,.45,0, 0,0,0, 1,.85,1.35);
+  add(g, SPH(.38,16,16), P, 0,.72,-.55);
+  add(g, SPH(.34), CR, 0,.4,-.42, 0,0,0, .9,.7,.8);
+  for(const s of [-1,1]){
+    add(g, CON(.16,.45), P, .22*s,1.1,-.5, -.25,0,-.3*s);
+    add(g, SPH(.07,10,10), 0xa03030, .16*s,.78,-.88);
+    add(g, SPH(.09,8,8), P, .3*s,.5,-.3);
+    add(g, SPH(.12,8,8), P, .2*s,.12,-.35, 0,0,0, 1,.7,1.3);
+  }
+  add(g, BOX(.05,.1,.04), 0xffffff, .05,.58,-.9);
+  add(g, BOX(.05,.1,.04), 0xffffff, -.05,.58,-.9);
+  add(g, SPH(.04,8,8), PK, 0,.68,-.92);
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(.28,.035,6,16,Math.PI*1.2),
+    new THREE.MeshLambertMaterial({ color:PK }));
+  tail.rotation.y = Math.PI/2;
+  tail.position.set(0,.62,.78); tail.castShadow = true;
+  g.add(tail);
+}
+function buildPidgey(g){
+  const BR=0xbfa37e, CR=0xf5ecd7, DK=0x8a6f4d, BK=0x1a1a1a;
+  add(g, SPH(.45,18,18), BR, 0,.5,0, 0,0,0, 1,.95,1.1);
+  add(g, SPH(.4,18,18), BR, 0,1.15,0);
+  add(g, SPH(.36), CR, 0,.48,-.3, 0,0,0, .9,.85,.55);
+  add(g, SPH(.3), CR, 0,1.12,-.22, 0,0,0, .95,.9,.6);
+  for(const s of [-1,1]){
+    add(g, SPH(.07,10,10), BK, .17*s,1.2,-.36);
+    add(g, SPH(.03,8,8), 0xffffff, .17*s+.03,1.24,-.42);
+    add(g, SPH(.28,10,10), BR, .4*s,.6,.05, 0,0,-.35*s, .4,.75,1);
+    add(g, SPH(.09,8,8), 0xf0c040, .16*s,.07,-.12, 0,0,0, 1,.6,1.3);
+  }
+  add(g, CON(.07,.32,8), DK, -.12,1.5,-.02, 0,0,.35);
+  add(g, CON(.07,.34,8), DK, 0,1.55,.02);
+  add(g, CON(.07,.32,8), DK, .12,1.5,-.02, 0,0,-.35);
+  add(g, CON(.08,.2,8), 0xf0c040, 0,1.1,-.48, -1.45,0,0);
+  for(const x of [-.12,0,.12])
+    add(g, CON(.06,.42,8), DK, x,.52,.72, 1.85,0,0);
+}
+function buildGeneric(g, sp){
+  const c = TYPES[sp.type].color;
+  add(g, SPH(.7,16,16), c, 0,.7,0, 0,0,0, 1,.9,1);
+  for(const s of [-1,1]){
+    add(g, CON(.18,.5,8), c, .35*s,1.5,0);
+    add(g, SPH(.13,10,10), 0xffffff, .26*s,.9,-.58);
+    add(g, SPH(.06,8,8), 0x111111, .26*s,.9,-.69);
+  }
+}
+const BUILDERS = {
+  pikachu:buildPikachu, charmander:buildCharmander, squirtle:buildSquirtle,
+  bulbasaur:buildBulbasaur, rattata:buildRattata, pidgey:buildPidgey,
+};
+function makeMonster(sp, scale=1){
+  const g = new THREE.Group();
+  (BUILDERS[sp.id] || ((gg)=>buildGeneric(gg,sp)))(g);
+  g.scale.setScalar(scale);
+  return g;
+}
+function animFlame(mesh, t){
+  if(!mesh) return;
+  const f = mesh.userData && mesh.userData.flame;
+  if(!f) return;
+  f.scale.setScalar(1 + Math.sin(t*9 + mesh.id)*.15);
+  f.rotation.y = Math.sin(t*6 + mesh.id)*.35;
+}
+function faceTo(mesh, tx, tz){
+  mesh.rotation.y = Math.atan2(-(tx - mesh.position.x), -(tz - mesh.position.z));
+}
+function makePortraits(){
+  const out = {};
+  let r = null;
+  try{
+    r = new THREE.WebGLRenderer({ antialias:true, alpha:true, preserveDrawingBuffer:true });
+    r.setSize(150,150);
+    r.setClearColor(0x000000, 0);
+    for(const sp of SPECIES){
+      const sc = new THREE.Scene();
+      sc.add(new THREE.HemisphereLight(0xffffff, 0x8fae8a, 1.0));
+      const dl = new THREE.DirectionalLight(0xffffff, .9);
+      dl.position.set(3,5,-2); sc.add(dl);
+      const mon = makeMonster(sp, 1);
+      mon.rotation.y = .35;
+      sc.add(mon);
+      mon.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(mon);
+      const size = box.getSize(new THREE.Vector3());
+      const ctr = box.getCenter(new THREE.Vector3());
+      const cam = new THREE.PerspectiveCamera(38, 1, .1, 60);
+      const d = Math.max(size.x, size.y, size.z) * 2.0;
+      cam.position.set(ctr.x + d*.5, ctr.y + d*.32, ctr.z - d*.95);
+      cam.lookAt(ctr);
+      r.render(sc, cam);
+      out[sp.id] = r.domElement.toDataURL('image/png');
+    }
+  }catch(e){ }
+  if(r) r.dispose();
+  return out;
+}
+const PORTRAITS = makePortraits();
+function makeBall(){
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(.3,16,16,0,Math.PI*2,0,Math.PI/2),
+    new THREE.MeshLambertMaterial({ color:0xd32f2f })));
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(.3,16,16,0,Math.PI*2,Math.PI/2,Math.PI/2),
+    new THREE.MeshLambertMaterial({ color:0xffffff })));
+  const band = new THREE.Mesh(new THREE.TorusGeometry(.3,.045,8,24),
+    new THREE.MeshLambertMaterial({ color:0x222222 }));
+  band.rotation.x = Math.PI/2; g.add(band);
+  const btn = new THREE.Mesh(new THREE.SphereGeometry(.09,10,10),
+    new THREE.MeshLambertMaterial({ color:0xffffff }));
+  btn.position.set(0,0,.3); g.add(btn);
+  g.traverse(o=>{ if(o.isMesh) o.castShadow = true; });
+  return g;
+}
+function impactBurst(parent, pos, color=0xffeb3b){
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.5,0),
+    new THREE.MeshBasicMaterial({ color, transparent:true, opacity:1 }));
+  m.position.copy(pos).add(new THREE.Vector3(0,1.1,0));
+  parent.add(m);
+  tween(.35, k=>{
+    m.scale.setScalar(.3 + k*1.6);
+    m.rotation.y += .3;
+    m.material.opacity = 1 - k;
+  }, ()=>{ parent.remove(m); m.geometry.dispose(); m.material.dispose(); });
+}
+
+// ================= PLAYER =================
+function makePlayer(){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.8,1,.5),
+    new THREE.MeshLambertMaterial({ color:0xd32f2f }));
+  body.position.y = 1; body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.42,16,16),
+    new THREE.MeshLambertMaterial({ color:0xffcc99 }));
+  head.position.y = 1.95; head.castShadow = true; g.add(head);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(.45,.48,.25,16),
+    new THREE.MeshLambertMaterial({ color:0xc62828 }));
+  hat.position.y = 2.25; g.add(hat);
+  return g;
+}
+const player = { mesh:makePlayer(), pos:new THREE.Vector3(0,0,6), dir:0,
+  speed:11, face:new THREE.Vector3(0,0,-1) };
+player.mesh.position.copy(player.pos);
+
+let follower = null;
+function spawnFollower(){
+  if(follower && follower.parent) follower.parent.remove(follower);
+  follower = makeMonster(team[activeIdx].sp, 1.1);
+  follower.position.copy(player.pos).add(new THREE.Vector3(2,0,2));
+  W.scene.add(follower);
+}
+
+// ================= WORLD BUILDING: TREES, ROCKS, HOUSES =================
+const placed = [];
+function canPlace(x,z,r){
+  if(Math.abs(x)>130 || Math.abs(z)>130) return false;
+  if(roadDist(x,z) < 4.5+r) return false;
+  if(Math.hypot(x-OAK.x,z-OAK.z) < OAK.flat+3) return false;
+  if(Math.hypot(x-MIST.x,z-MIST.z) < MIST.flat+3) return false;
+  if(lakeDist(x,z) < 3+r) return false;
+  for(const b of BUILDINGS) if(Math.abs(x-b.x) < b.w/2+2 && Math.abs(z-b.z) < b.d/2+2) return false;
+  for(const q of NO_SPAWN) if(Math.hypot(x-q.x,z-q.z) < q.r) return false;
+  for(const p of placed) if(Math.hypot(x-p.x,z-p.z) < p.r+r+.4) return false;
+  return true;
+}
+function makeTree(parent, x, z){
+  const g = new THREE.Group();
+  const y = heightAtWorld(x,z);
+  const sc = .8 + Math.random()*.5;
+  g.position.set(x, y, z); g.scale.setScalar(sc);
+  const t = new THREE.Mesh(GEO.trunk, lam(0x8a5a2b)); t.position.y = 1.1; t.castShadow = true; g.add(t);
+  for(let i=0;i<3;i++){
+    const leaf = new THREE.Mesh(GEO.cone[i], lam(i%2 ? 0x2e7d32 : 0x3b8f3b));
+    leaf.position.y = 2.4 + i*1.1; leaf.castShadow = true; g.add(leaf);
+  }
+  parent.add(g);
+}
+function scatter(parent, cx, cz, rad, count, wld){
+  let made = 0, tries = 0;
+  while(made < count && tries < count*12){
+    tries++;
+    const a = Math.random()*Math.PI*2, rr = Math.sqrt(Math.random())*rad;
+    const x = cx + Math.cos(a)*rr, z = cz + Math.sin(a)*rr;
+    if(canPlace(x,z,.7)){
+      placed.push({x,z,r:.7});
+      makeTree(parent, x, z);
+      wld.circles.push({x,z,r:.7});
+      made++;
+    }
+  }
+}
+function makeSign(text, col){
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#f8f8f0'; c.fillRect(0,0,256,64);
+  c.strokeStyle = '#222'; c.lineWidth = 8; c.strokeRect(4,4,248,56);
+  c.fillStyle = hex(col); c.font = 'bold 24px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(text, 128, 34);
+  return new THREE.Mesh(new THREE.PlaneGeometry(2.6,.65), new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(cv) }));
+}
+function makeHouse(parent, b){
+  const g = new THREE.Group();
+  g.position.set(b.x, 0, b.z);
+  parent.add(g);
+  const h = b.h;
+  bx(b.w, h, b.d, b.wall, 0, h/2, 0, g);
+  const hd = b.d/2 + .45, rise = 1.7, L = Math.hypot(hd, rise), ang = Math.atan2(rise, hd);
+  for(const sgn of [-1,1]){
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(b.w+.8, .28, L), lam(b.roof));
+    slab.position.set(0, h + rise/2, sgn*hd/2);
+    slab.rotation.x = sgn*ang;
+    slab.castShadow = true;
+    g.add(slab);
+  }
+  const f = b.face, zf = f*(b.d/2 + .02);
+  bx(1.3, 1.9, .12, 0x5d4037, 0, .95, zf, g);
+  bx(1.0, 1.0, .08, 0x9fd8ff, -b.w*.3, h*.6, zf, g);
+  bx(1.0, 1.0, .08, 0x9fd8ff, b.w*.3, h*.6, zf, g);
+  const sign = makeSign(b.name, b.roof);
+  sign.position.set(0, Math.min(h-.6, 2.6), zf + f*.03);
+  if(f < 0) sign.rotation.y = Math.PI;
+  g.add(sign);
+}
+
+// ================= TRAINERS, NPCs, DIALOG DATA =================
+const TRAINERS = {
+  tim:   { name:'Bug Catcher Tim', team:[['pidgey',5],['rattata',5]],
+           before:['Hey! You look like a new trainer!','Let\'s battle!'],
+           after:['Aww, you\'re stronger than me...'] },
+  jo:    { name:'Hiker Jo', team:[['bulbasaur',7],['rattata',7]],
+           before:['Rrgh! Nobody passes Hiker Jo!'],
+           after:['Fine, you may pass...'] },
+  coral: { name:'Leader Coral', team:[['squirtle',10],['pikachu',10],['charmander',11]],
+           before:['Welcome to the Mistport Gym!','Show me what you can do!'],
+           after:['You earned the Mistport Badge. Take care!'] },
+};
+const OUT_NPCS = [
+  { name:'Villager', x:7, z:-8, shirt:0xffb74d,
+    lines:['The road north leads to Route 1.','Watch out for tall grass. Wild Pokémon hide there!'] },
+  { name:'Sailor', x:91, z:-2, shirt:0x42a5f5,
+    lines:['The lake bridge is the quickest way to Mistport.'] },
+  { name:'Bug Catcher Tim', x:0, z:-72, shirt:0x7cb342, trainer:'tim' },
+  { name:'Hiker Jo', x:-64, z:-4, shirt:0x8d6e63, trainer:'jo' },
+];
+function profLines(){
+  if(beaten.size >= 3) return ['You beat them all! Incredible!','You are a true PokéLands champion!'];
+  return ['Welcome, trainer! Here is what I need you to do:',
+          'Beat Bug Catcher Tim (north, Route 1), Hiker Jo (west forest), and Leader Coral (the Mistport Gym).',
+          'You have beaten ' + beaten.size + ' of 3 so far.'];
+}
+const INT_NPCS = {
+  prof:  { name:'Prof. Oak', x:-3, z:-1, shirt:0xf5f5f5, hat:0x9e9e9e, lines:profLines },
+  lass:  { name:'Lass', x:3, z:-0.5, shirt:0xff77aa, lines:['Mistport has a big gym. Leader Coral is tough!'] },
+  old:   { name:'Grandpa', x:-3, z:-0.5, shirt:0x9e7e3f, lines:['Back in my day, we walked everywhere!'] },
+  kid:   { name:'Kid', x:3, z:-0.5, shirt:0x4caf50, lines:['Tall grass hides the wildest Pokémon!'] },
+  nurse: { name:'Nurse Mai', x:0, z:-2.6, shirt:0xff8fb1, heal:true, talkR:3.4,
+           lines:['Welcome to the POKÉ CENTER!','Shall I heal your Pokémon?'] },
+  coral: { name:'Leader Coral', x:0, z:-2.8, shirt:0x1e88e5, hat:0x0d47a1, trainer:'coral' },
+};
+
+// ================= NPC HELPERS =================
+const ALL_NPCS = [];
+function bangSprite(txt, col){
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const c = cv.getContext('2d');
+  c.font = 'bold 48px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.strokeStyle = '#222'; c.lineWidth = 6; c.strokeText(txt, 32, 34);
+  c.fillStyle = col; c.fillText(txt, 32, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(cv), transparent:true }));
+  s.position.y = 3.0; s.scale.set(1,1,1);
+  return s;
+}
+function makeNPC(parent, d, x, z, y, wld){
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  bx(.8,1,.5, d.shirt, 0,1,0, g);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.42,16,16), new THREE.MeshLambertMaterial({ color:0xffcc99 }));
+  head.position.y = 1.95; head.castShadow = true; g.add(head);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(.45,.48,.25,16), new THREE.MeshLambertMaterial({ color:d.hat || 0x5a3b1e }));
+  hat.position.y = 2.25; g.add(hat);
+  bx(.7,.6,.45, 0x2b3a67, 0,.3,0, g);
+  let marker = null;
+  if(d.trainer){ marker = bangSprite('!', '#ffd600'); g.add(marker); }
+  parent.add(g);
+  const npc = { name:d.name, x, z, mesh:g, lines:d.lines, trainer:d.trainer, heal:d.heal,
+                talkR:d.talkR || 2.8, marker };
+  wld.npcs.push(npc);
+  ALL_NPCS.push(npc);
+  return npc;
+}
+
+// ================= OUTDOOR WORLD =================
+const OUT = buildOutdoor();
+let W = OUT;
+function buildOutdoor(){
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(0x87ceeb);
+  s.fog = new THREE.Fog(0x87ceeb, 110, 250);
+  s.add(new THREE.HemisphereLight(0xbfe8ff, 0x3a7d2c, .9));
+  const sun = new THREE.DirectionalLight(0xfff2cc, .9);
+  sun.castShadow = true;
+  sun.shadow.camera.left = -60; sun.shadow.camera.right = 60;
+  sun.shadow.camera.top = 60;   sun.shadow.camera.bottom = -60;
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.mapSize.set(2048,2048);
+  s.add(sun); s.add(sun.target);
+  const wld = { scene:s, outdoor:true, sun, rects:[], circles:[], npcs:[], grass:GRASS_ZONES, doors:[],
+                minX:-134, maxX:134, minZ:-134, maxZ:134, heightAt:heightAtWorld };
+
+  // ground: heightfield displaced from heightAtWorld, textured by the painted canvas
+  const gg = new THREE.PlaneGeometry(HALF*2, HALF*2, 160, 160);
+  gg.rotateX(-Math.PI/2);
+  const pos = gg.attributes.position, uv = gg.attributes.uv;
+  for(let i=0;i<pos.count;i++){
+    const x = pos.getX(i), z = pos.getZ(i);
+    pos.setY(i, heightAtWorld(x,z));
+    uv.setXY(i, (x+HALF)/(HALF*2), (z+HALF)/(HALF*2));
+  }
+  gg.computeVertexNormals();
+  const gtex = new THREE.CanvasTexture(GROUND_CV);
+  gtex.flipY = false;
+  const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map:gtex }));
+  ground.receiveShadow = true;
+  s.add(ground);
+
+  // lake (two solid halves leave the bridge gap walkable)
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(LAKE.x1-LAKE.x0, LAKE.z1-LAKE.z0),
+    new THREE.MeshLambertMaterial({ color:0x3a8fd6, transparent:true, opacity:.82 }));
+  water.rotation.x = -Math.PI/2;
+  water.position.set((LAKE.x0+LAKE.x1)/2, -.35, (LAKE.z0+LAKE.z1)/2);
+  s.add(water);
+  bx(LAKE.x1-LAKE.x0, .3, 6, 0x9a6a35, (LAKE.x0+LAKE.x1)/2, .15, 0, s);
+  for(const z of [-3.1, 3.1]) bx(LAKE.x1-LAKE.x0, .8, .25, 0x6d4c2a, (LAKE.x0+LAKE.x1)/2, .55, z, s);
+  wld.rects.push({x0:LAKE.x0, x1:LAKE.x1, z0:LAKE.z0, z1:-3});
+  wld.rects.push({x0:LAKE.x0, x1:LAKE.x1, z0:3,       z1:LAKE.z1});
+
+  // towns: houses, centers, gym, each with an enterable door
+  for(const b of BUILDINGS){
+    makeHouse(s, b);
+    wld.rects.push({x0:b.x-b.w/2, x1:b.x+b.w/2, z0:b.z-b.d/2, z1:b.z+b.d/2});
+    wld.doors.push({ x:b.doorX, z:b.doorZ, r:.9, action:()=>enterBuilding(b) });
+  }
+
+  // rocks blocking the northeast
+  for(const [x,z] of ROCKS){
+    const r = new THREE.Mesh(GEO.rock, lam(0x8e8e8e));
+    r.position.set(x, heightAtWorld(x,z)+.4, z); r.scale.setScalar(1.2 + Math.random()*.6);
+    r.castShadow = true; s.add(r);
+    placed.push({x,z,r:1.6});
+    wld.circles.push({x,z,r:1.4});
+  }
+
+  // forest to the west, and scattered trees everywhere else
+  scatter(s, -82, 0, 32, 170, wld);
+  scatter(s, 0, 0, 150, 240, wld);
+
+  // tall grass tufts (no collision, purely visual)
+  for(const z of GRASS_ZONES){
+    const n = Math.round(z.r*z.r*.8);
+    for(let i=0;i<n;i++){
+      const a = Math.random()*Math.PI*2, rr = Math.sqrt(Math.random())*z.r;
+      const x = z.x + Math.cos(a)*rr, zz = z.z + Math.sin(a)*rr;
+      const t = new THREE.Mesh(GEO.tuft, lam(0x6cc24a));
+      t.position.set(x, heightAtWorld(x,zz)+.25, zz);
+      t.scale.setScalar(.8 + Math.random()*.6);
+      s.add(t);
+    }
+  }
+
+  // mountain ring around the map edge
+  for(let i=0;i<22;i++){
+    const a = i/22*Math.PI*2;
+    const m = new THREE.Mesh(GEO.mtn, lam(0x5f7d6a));
+    m.position.set(Math.cos(a)*146, 19, Math.sin(a)*146);
+    m.castShadow = true;
+    s.add(m);
+  }
+
+  // villagers and trainers on the map
+  for(const d of OUT_NPCS){
+    makeNPC(s, d, d.x, d.z, heightAtWorld(d.x,d.z), wld);
+  }
+  return wld;
+}
+
+// ================= INTERIORS =================
+const INTERIORS = {};
+let curBuilding = null;
+function getInterior(b){
+  if(!INTERIORS[b.id]) INTERIORS[b.id] = buildInterior(b);
+  return INTERIORS[b.id];
+}
+function buildInterior(b){
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(0x2b2633);
+  s.add(new THREE.HemisphereLight(0xffffff, 0x887766, 1.1));
+  const dl = new THREE.DirectionalLight(0xfff4e0, .6); dl.position.set(3,10,6); s.add(dl);
+  const floorC = b.kind==='center' ? 0xf2f2f2 : b.kind==='gym' ? 0x3d6fb3 : 0xb98b55;
+  const wallC  = b.kind==='center' ? 0xfafafa : b.kind==='gym' ? 0x7d9bc2 : 0xe8d9b5;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16,13), lam(floorC));
+  floor.rotation.x = -Math.PI/2; floor.position.z = .5; floor.receiveShadow = true; s.add(floor);
+  const I = { scene:s, outdoor:false, rects:[], circles:[], npcs:[], grass:[], doors:[],
+              minX:-7.2, maxX:7.2, minZ:-5.5, maxZ:6.4, heightAt:()=>0, sun:null, name:b.name };
+  const wall = (x0,x1,z0,z1) => { bx(x1-x0, WALL_H, z1-z0, wallC, (x0+x1)/2, WALL_H/2, (z0+z1)/2, s);
+    I.rects.push({x0,x1,z0,z1}); };
+  wall(-8.5, 8.5, -6.5, -5.5);   // back
+  wall(-8.5, -7.5, -6.5, 6.5);   // left
+  wall(7.5, 8.5, -6.5, 6.5);     // right
+  wall(-8.5, -1.2, 5.5, 6.5);    // front, with the doorway gap in the middle
+  wall(1.2, 8.5, 5.5, 6.5);
+  bx(2.2, .06, 1.0, 0x6d4c41, 0, .03, 5.7, s);
+  I.doors.push({ x:0, z:5.6, r:1.1, action:()=>exitBuilding() });
+
+  if(b.kind==='home'){
+    bx(1.8,.6,3, 0xd9534f, -5,.3,-3, s);
+    bx(1.8,.2,.8, 0xffffff, -5,.7,-4.2, s);
+    I.rects.push({x0:-5.9,x1:-4.1,z0:-4.5,z1:-1.5});
+    bx(2,1.1,1.2, 0x8d6e63, 4,.55,-2.2, s);
+    I.rects.push({x0:3,x1:5,z0:-2.8,z1:-1.6});
+    bx(2.4,2.4,.8, 0x6d4c41, -5.5,1.2,-5.0, s);
+    I.rects.push({x0:-6.7,x1:-4.3,z0:-5.4,z1:-4.6});
+    bx(4,.02,2.5, 0xc0392b, 0,.01,1.2, s);
+  } else if(b.kind==='center'){
+    bx(10,1.1,.6, 0xffffff, 0,.55,-1.2, s);
+    bx(10.2,.12,.8, 0xe53935, 0,1.15,-1.2, s);
+    I.rects.push({x0:-5,x1:5,z0:-1.5,z1:-0.9});
+    bx(1.4,1.6,.8, 0x90a4ae, 5.5,.8,-3.5, s);
+    I.rects.push({x0:4.8,x1:6.2,z0:-3.9,z1:-3.1});
+    bx(.8,1.2,.8, 0x2e7d32, -5.5,.6,-3.5, s);
+  } else if(b.kind==='gym'){
+    bx(3.6,.03,8, 0xd32f2f, 0,.02,0, s);
+    for(const px of [-5,5]){
+      bx(1.2,4,1.2, 0xdddddd, px,2,-3, s);
+      I.rects.push({x0:px-.6,x1:px+.6,z0:-3.6,z1:-2.4});
+    }
+  }
+
+  if(INT_NPCS[b.npc]){
+    const d = INT_NPCS[b.npc];
+    makeNPC(s, d, d.x, d.z, 0, I);
+  }
+  return I;
+}
+
+// ================= WORLD SWITCHING & COLLISION =================
+let transitioning = false;
+function free(x,z){
+  const r = .42;
+  if(x < W.minX+r || x > W.maxX-r || z < W.minZ+r || z > W.maxZ-r) return false;
+  for(const b of W.rects) if(x > b.x0-r && x < b.x1+r && z > b.z0-r && z < b.z1+r) return false;
+  for(const c of W.circles){ const dx=x-c.x, dz=z-c.z, rr=c.r+r; if(dx*dx+dz*dz < rr*rr) return false; }
+  for(const n of W.npcs){ const dx=x-n.x, dz=z-n.z; if(dx*dx+dz*dz < .9*.9) return false; }
+  return true;
+}
+function gotoWorld(w, x, z){
+  if(player.mesh.parent) player.mesh.parent.remove(player.mesh);
+  if(follower){ if(follower.parent) follower.parent.remove(follower); follower = null; }
+  W = w;
+  W.scene.add(player.mesh);
+  player.pos.set(x, 0, z);
+  player.mesh.position.set(x, W.heightAt(x,z), z);
+  if(W.outdoor) spawnFollower();
+  camera.position.set(x, W.heightAt(x,z)+13, z+15);
+  lastZone = null;
+  $('mini').style.display = W.outdoor ? 'block' : 'none';
+}
+function transition(fn){
+  if(transitioning) return;
+  transitioning = true;
+  $('fade').classList.add('on');
+  setTimeout(()=>{
+    fn();
+    setTimeout(()=>{
+      $('fade').classList.remove('on');
+      setTimeout(()=>{ transitioning = false; }, 320);
+    }, 80);
+  }, 320);
+}
+function enterBuilding(b){
+  transition(()=>{
+    curBuilding = b;
+    gotoWorld(getInterior(b), 0, 4.2);
+  });
+}
+function exitBuilding(){
+  transition(()=>{
+    const b = curBuilding;
+    gotoWorld(OUT, b.doorX, b.doorZ + b.face*1.4);
+  });
+}
+
+// ================= TALL GRASS & ZONES =================
+function grassAt(x,z){
+  for(const g of W.grass){ if((x-g.x)*(x-g.x) + (z-g.z)*(z-g.z) < g.r*g.r) return g; }
+  return null;
+}
+let lastZone = null, zoneT = null, encMeter = 30;
+function zoneName(x,z){
+  if(Math.hypot(x-OAK.x, z-OAK.z) < 26) return 'Oakvale Town';
+  if(Math.hypot(x-MIST.x, z-MIST.z) < 28) return 'Mistport City';
+  if(x > 22 && x < 56 && Math.abs(z) < 20) return 'Lake Bridge';
+  if(z < -25) return 'Route 1';
+  if(x < -28) return 'Whispering Forest';
+  return 'Route 2';
+}
+function showZone(name){
+  $('zone').textContent = name;
+  $('zone').classList.add('on');
+  clearTimeout(zoneT);
+  zoneT = setTimeout(()=> $('zone').classList.remove('on'), 2200);
+}
+// wild Pokémon for open routes (outside tall grass)
+function routeEncounter(zn){
+  if(zn === 'Route 1')          return { pool:['pidgey','rattata','charmander'], lv:[3,6] };
+  if(zn === 'Whispering Forest') return { pool:['bulbasaur','rattata','pikachu'], lv:[4,7] };
+  return { pool:['squirtle','pidgey','pikachu'], lv:[5,8] };   // Route 2, Lake Bridge
+}
+function wildEncounter(g){
+  const id = g.pool[Math.floor(Math.random()*g.pool.length)];
+  const lv = g.lv[0] + Math.floor(Math.random()*(g.lv[1]-g.lv[0]+1));
+  startBattle(mkMon(speciesById(id), lv), null);
+}
+
+// ================= DIALOG =================
+let dialogOpen = false, dlgLines = [], dlgOnEnd = null, typing = false, dlgTimer = null, dlgFull = '';
+function openDialog(lines, onEnd){
+  dlgLines = lines.slice(); dlgOnEnd = onEnd || null; dialogOpen = true;
+  $('dlg').style.display = 'block'; $('prompt').style.display = 'none';
+  nextLine();
+}
+function nextLine(){ if(dlgLines.length) startTyping(dlgLines.shift()); else closeDialog(); }
+function advanceDialog(){ if(typing) finishTyping(); else nextLine(); }
+function finishTyping(){ clearInterval(dlgTimer); typing = false; $('dlgText').textContent = dlgFull; }
+function startTyping(line){
+  clearInterval(dlgTimer); typing = true; dlgFull = line;
+  let i = 0; $('dlgText').textContent = '';
+  dlgTimer = setInterval(()=>{
+    i++;
+    $('dlgText').textContent = line.slice(0,i);
+    if(i%2===0) blip();
+    if(i >= line.length) finishTyping();
+  }, 18);
+}
+function closeDialog(){
+  dialogOpen = false;
+  $('dlg').style.display = 'none';
+  const cb = dlgOnEnd; dlgOnEnd = null;
+  if(cb) cb();
+}
+function nearestNPC(){
+  let best = null, bd = 1e9;
+  for(const n of W.npcs){
+    const d = Math.hypot(n.x-player.pos.x, n.z-player.pos.z);
+    if(d < n.talkR && d < bd){ bd = d; best = n; }
+  }
+  return best;
+}
+function talkTo(n){
+  if(n.heal){
+    openDialog(n.lines, ()=>{
+      team.forEach(m => m.hp = m.maxHp);
+      renderTeam();
+      openDialog(['Your Pokémon are fully healed!','We hope to see you again!']);
+    });
+    return;
+  }
+  if(n.trainer){
+    const T = TRAINERS[n.trainer];
+    if(beaten.has(n.trainer)) openDialog(T.after);
+    else openDialog(T.before, ()=> startTrainerBattle(n.trainer));
+    return;
+  }
+  openDialog(typeof n.lines === 'function' ? n.lines() : n.lines);
+}
+function onInteract(){
+  if(dialogOpen){ advanceDialog(); return; }
+  if(!gameOn || inBattle || transitioning) return;
+  const n = nearestNPC();
+  if(n) talkTo(n);
+}
+
+// ================= QUEST =================
+const beaten = new Set();
+function refreshQuest(){
+  const list = [['tim','Bug Catcher Tim'],['jo','Hiker Jo'],['coral','Leader Coral']];
+  $('quest').innerHTML = '<b>QUEST</b><br>Beat the 3 trainers:<br>' +
+    list.map(([id,n]) => (beaten.has(id) ? '✔ ' : '○ ') + n).join('<br>') +
+    '<br>Progress ' + beaten.size + '/3';
+}
+function startTrainerBattle(key){
+  const T = TRAINERS[key];
+  const trainer = {
+    id:key, name:T.name,
+    team: T.team.map(([id,lv]) => mkMon(speciesById(id), lv)),
+    onBeat(){
+      beaten.add(key);
+      ALL_NPCS.forEach(n => { if(n.trainer === key && n.marker) n.marker.visible = false; });
+      refreshQuest();
+    }
+  };
+  startBattle(trainer.team[0], trainer);
+}
+
+// ================= OVERWORLD DRAWING =================
+const miniCtx = $('mini').getContext('2d');
+function drawMini(){
+  const c = miniCtx;
+  const px = x => (x+HALF)/(2*HALF)*170;
+  c.clearRect(0,0,170,170);
+  c.drawImage(GROUND_CV, 0,0,170,170);
+  c.fillStyle = '#ffd600';
+  for(const n of W.npcs) c.fillRect(px(n.x)-2, px(n.z)-2, 4, 4);
+  c.fillStyle = '#ff3b30';
+  c.beginPath(); c.arc(px(player.pos.x), px(player.pos.z), 4, 0, Math.PI*2); c.fill();
+}
+
+// ================= TEAM / UI =================
+let team = [];
+let activeIdx = 0;
+function hpColor(pct){ return pct>50 ? '#55b855' : pct>20 ? '#f8c830' : '#e8503c'; }
+function typeBadge(t){
+  const T = TYPES[t];
+  return `<span class="typeBadge" style="background:${T.css}">${T.icon} ${t.toUpperCase()}</span>`;
+}
+function renderTeam(){
+  $('team').innerHTML = team.map((m,i)=>{
+    const pct = Math.max(0, m.hp/m.maxHp*100);
+    const pic = PORTRAITS[m.sp.id] ? `<img class="tmPic" src="${PORTRAITS[m.sp.id]}">` : '';
+    return `<div class="tmRow ${i===activeIdx?'act':''}">
+      ${pic}
+      <div class="tmInfo">
+        <div class="tmHead"><span>${i===activeIdx?'▶':' '}${m.name}</span><span>L${m.level}</span></div>
+        <div class="miniHp"><div class="miniFill" style="width:${pct}%;background:${hpColor(pct)}"></div></div>
+      </div>
+      <span class="tmHp">${Math.max(0,m.hp)}/${m.maxHp}</span>
+    </div>`;
+  }).join('');
+}
+function renderStarters(){
+  $('starterPick').innerHTML = STARTERS.map((sp,i)=>{
+    const sel = chosenStarter === sp;
+    const T = TYPES[sp.type];
+    const mv = ['Tackle', ...T.moves.map(m=>m.n)].join(' • ');
+    const pic = PORTRAITS[sp.id]
+      ? `<img src="${PORTRAITS[sp.id]}" alt="${sp.name}">`
+      : `<div class="noImg">${T.icon}</div>`;
+    return `<div class="starterCard ${sel?'sel':''}" onclick="pickStarter(${i})">
+      ${pic}
+      <b>${sp.name}</b>
+      ${typeBadge(sp.type)}
+      <div class="mvs">${mv}</div>
+    </div>`;
+  }).join('');
+}
+window.pickStarter = function(i){
+  chosenStarter = STARTERS[i];
+  renderStarters();
+  $('startBtn').disabled = false;
+  $('startBtn').textContent = `▶ START with ${chosenStarter.name}!`;
+  $('pickHint').style.display = 'none';
+};
+
+// ================= TWEEN SYSTEM =================
+let anims = [];
+function tween(dur, onUpdate, onDone){ anims.push({ t:0, dur, onUpdate, onDone }); }
+function updateAnims(dt){
+  for(let i=anims.length-1; i>=0; i--){
+    const a = anims[i]; a.t += dt;
+    const k = Math.min(a.t/a.dur, 1);
+    a.onUpdate(k);
+    if(k >= 1){ anims.splice(i,1); if(a.onDone) a.onDone(); }
+  }
+}
+
+// ================= MOVE EFFECTS (by type) =================
+const FX_COL = { tackle:0xffffff, quick:0xffffff, bodyslam:0xc8b898, thundershock:0xffe14d, thunderbolt:0xffe14d,
+  ember:0xff7a1a, firefang:0xff4d1a, bubble:0x9fe3ff, aquajet:0x6ec6ff, vinewhip:0x8ce05a, razorleaf:0x8ce05a };
+function fxJit(s){ return new THREE.Vector3((Math.random()-.5)*s, (Math.random()-.5)*s, (Math.random()-.5)*s); }
+function fxRemove(parent, o){
+  parent.remove(o);
+  o.traverse(c=>{ if(c.geometry) c.geometry.dispose(); if(c.material) c.material.dispose(); });
+}
+function fxFlyer(parent, o, from, to, dur, delay, arc, spin){
+  setTimeout(()=>{
+    parent.add(o);
+    tween(dur, k=>{
+      o.position.lerpVectors(from, to, k);
+      o.position.y += Math.sin(k*Math.PI)*arc;
+      o.rotation.x = k*spin; o.rotation.z = k*spin*.7;
+    }, ()=> fxRemove(parent, o));
+  }, delay);
+}
+function fxBolt(parent, a, b, life){
+  const segs = 8, pts = [a.clone()];
+  for(let i=1;i<segs;i++) pts.push(a.clone().lerp(b, i/segs).add(fxJit(.8)));
+  pts.push(b.clone());
+  const g = new THREE.Group();
+  const core = new THREE.MeshBasicMaterial({ color:0xfff7b0 });
+  const halo = new THREE.MeshBasicMaterial({ color:0xffe14d, transparent:true, opacity:.4 });
+  for(let i=0;i<segs;i++){
+    const d = pts[i+1].clone().sub(pts[i]), len = d.length();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), d.clone().normalize());
+    const mid = pts[i].clone().add(pts[i+1]).multiplyScalar(.5);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,len,5), core);
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,len,6), halo);
+    for(const m of [c,h]){ m.position.copy(mid); m.quaternion.copy(q); g.add(m); }
+  }
+  parent.add(g);
+  setTimeout(()=> fxRemove(parent, g), life);
+}
+// expanding flat ring on the ground (shockwaves, impacts)
+function fxRing(parent, pos, col, maxR, dur){
+  const m = new THREE.Mesh(new THREE.RingGeometry(.2,.35,28),
+    new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.9, side:THREE.DoubleSide }));
+  m.rotation.x = -Math.PI/2;
+  m.position.set(pos.x, .08, pos.z);
+  parent.add(m);
+  tween(dur, k=>{ m.scale.setScalar(.2 + k*maxR); m.material.opacity = .9*(1-k); }, ()=> fxRemove(parent, m));
+}
+// Thundershock: quick sparky zigzags flicker between the two
+function fxSparks(parent, from, to, landed){
+  for(let i=0;i<4;i++){
+    setTimeout(()=> fxBolt(parent, from.clone().add(fxJit(.8)), to.clone().add(fxJit(.6)), 120), i*80);
+  }
+  setTimeout(landed, 330);
+}
+// Thunderbolt: three bolts crash from the sky, then a shock ring
+function fxThunder(parent, to, landed){
+  const sky = to.clone().add(new THREE.Vector3(0,12,0));
+  fxBolt(parent, sky, to, 260);
+  setTimeout(()=> fxBolt(parent, sky.clone().add(fxJit(2)), to.clone().add(fxJit(.6)), 240), 120);
+  setTimeout(()=> fxBolt(parent, sky.clone().add(fxJit(2)), to.clone().add(fxJit(.6)), 220), 230);
+  setTimeout(()=> fxRing(parent, to.clone().setY(0), 0xffe14d, 6, .5), 300);
+  setTimeout(landed, 300);
+}
+// Ember: a spray of small glowing embers that rise and arc onto the target
+function fxEmbers(parent, from, to, landed){
+  for(let i=0;i<12;i++){
+    const e = new THREE.Mesh(new THREE.SphereGeometry(.1+Math.random()*.1,8,8),
+      new THREE.MeshBasicMaterial({ color: i%2 ? 0xff9a3c : 0xff5a1f }));
+    fxFlyer(parent, e, from.clone().add(fxJit(.8)), to.clone().add(fxJit(1.4)), .6, i*45, 1.8, 4);
+  }
+  setTimeout(landed, 640);
+}
+// Fire Fang: two flaming crescent slashes cut into the target
+function fxFang(parent, to, landed){
+  const slash = (delay, rotZ) => setTimeout(()=>{
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(1.1,.16,8,18,Math.PI*.9),
+      new THREE.MeshBasicMaterial({ color:0xff4d1a, transparent:true, opacity:1 }));
+    arc.position.copy(to); arc.position.y += .2;
+    arc.rotation.z = rotZ;
+    parent.add(arc);
+    tween(.36, k=>{ arc.scale.setScalar(.3 + k*1.2); arc.rotation.z = rotZ + k*1.2; arc.material.opacity = 1-k; },
+      ()=> fxRemove(parent, arc));
+  }, delay);
+  slash(0, .6); slash(130, -.9);
+  setTimeout(landed, 300);
+}
+// Bubble: bubbles rise up around the target
+function fxBubbles(parent, to, landed){
+  for(let i=0;i<10;i++){
+    const b = new THREE.Mesh(new THREE.SphereGeometry(.18+Math.random()*.16,10,10),
+      new THREE.MeshBasicMaterial({ color:0xcff4ff, transparent:true, opacity:.55 }));
+    const start = to.clone().add(new THREE.Vector3((Math.random()-.5)*2.2, -.8, (Math.random()-.5)*2.2));
+    const end = start.clone().add(new THREE.Vector3((Math.random()-.5)*.6, 3.2+Math.random()*1.2, (Math.random()-.5)*.6));
+    fxFlyer(parent, b, start, end, .7, i*70, 0, 0);
+  }
+  setTimeout(landed, 520);
+}
+// Aqua Jet: a fast column of water shoots from the attacker into the target
+function fxJet(parent, from, to, landed){
+  const d = to.clone().sub(from), len = d.length();
+  const jet = new THREE.Mesh(new THREE.CylinderGeometry(.22,.5,len,10),
+    new THREE.MeshBasicMaterial({ color:0x6ec6ff, transparent:true, opacity:.85 }));
+  jet.position.copy(from).add(to).multiplyScalar(.5);
+  jet.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d.clone().normalize());
+  parent.add(jet);
+  setTimeout(()=> tween(.35, k=>{ jet.material.opacity = .85*(1-k); }, ()=> fxRemove(parent, jet)), 220);
+  setTimeout(landed, 260);
+}
+// Vine Whip: two green tendrils lash out and wrap
+function fxVine(parent, from, to, landed){
+  for(let i=0;i<2;i++){
+    const pts = [];
+    for(let j=0;j<=8;j++){
+      const k = j/8;
+      const p = from.clone().lerp(to, k);
+      p.y += Math.sin(k*Math.PI)*1.5;
+      p.x += Math.sin(k*Math.PI*2 + i*2) * .9 * (i ? 1 : -1);
+      pts.push(p);
+    }
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, .12, 6, false),
+      new THREE.MeshLambertMaterial({ color:0x4f9a35 }));
+    tube.castShadow = true;
+    parent.add(tube);
+    setTimeout(()=> fxRemove(parent, tube), 650);
+  }
+  setTimeout(landed, 380);
+}
+// Razor Leaf: a storm of sharp spinning leaves
+function fxLeaves(parent, from, to, landed){
+  for(let i=0;i<10;i++){
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(.2,.8,4),
+      new THREE.MeshLambertMaterial({ color: i%2 ? 0x8ce05a : 0x3f8f2e }));
+    fxFlyer(parent, leaf, from.clone().add(fxJit(1)), to.clone().add(fxJit(1.4)), .6, i*50, 1.2, 14);
+  }
+  setTimeout(landed, 700);
+}
+// Quick Attack: white speed streaks dash across
+function fxQuick(parent, from, to, landed){
+  for(let i=0;i<5;i++){
+    setTimeout(()=>{
+      const s = new THREE.Mesh(new THREE.BoxGeometry(.08,.08,1.6),
+        new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.85 }));
+      const b = to.clone().add(fxJit(.4));
+      s.position.copy(from.clone().add(fxJit(1.2))).lerp(b, .5);
+      s.lookAt(b);
+      parent.add(s);
+      tween(.25, k=>{ s.material.opacity = .85*(1-k); }, ()=> fxRemove(parent, s));
+    }, i*40);
+  }
+  setTimeout(landed, 170);
+}
+// Body Slam: the attacker crashes down; a dust cloud and shockwave burst out
+function fxSlam(parent, to, landed){
+  setTimeout(()=>{
+    const g0 = to.clone().setY(0);
+    fxRing(parent, g0, 0xc8b898, 7, .5);
+    fxRing(parent, g0, 0xffffff, 4, .35);
+    for(let i=0;i<8;i++){
+      const a = i/8*Math.PI*2;
+      const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      const p = new THREE.Mesh(new THREE.SphereGeometry(.45,8,8),
+        new THREE.MeshLambertMaterial({ color:0xc8b898, transparent:true, opacity:.85 }));
+      const c = to.clone().setY(.5);
+      p.position.copy(c);
+      parent.add(p);
+      tween(.6, k=>{
+        p.position.copy(c).addScaledVector(dir, k*3.5);
+        p.position.y = .5 + k*.6;
+        p.scale.setScalar(1 + k*.8);
+        p.material.opacity = .85*(1-k);
+      }, ()=> fxRemove(parent, p));
+    }
+  }, 280);
+  setTimeout(landed, 280);
+}
+// dispatch: every move plays its own effect
+function playMoveFx(parent, fx, att, def, landed){
+  const from = att.position.clone().add(new THREE.Vector3(0,.9,0));
+  const to = def.position.clone().add(new THREE.Vector3(0,1.1,0));
+  switch(fx){
+    case 'thundershock': return fxSparks(parent, from, to, landed);
+    case 'thunderbolt':  return fxThunder(parent, to, landed);
+    case 'ember':        return fxEmbers(parent, from, to, landed);
+    case 'firefang':     return fxFang(parent, to, landed);
+    case 'bubble':       return fxBubbles(parent, to, landed);
+    case 'aquajet':      return fxJet(parent, from, to, landed);
+    case 'vinewhip':     return fxVine(parent, from, to, landed);
+    case 'razorleaf':    return fxLeaves(parent, from, to, landed);
+    case 'quick':        return fxQuick(parent, from, to, landed);
+    case 'bodyslam':     return fxSlam(parent, to, landed);
+    default:             return landed();     // Tackle: plain contact
+  }
+}
+
+// ================= BATTLE STATE =================
+let bScene = null, bCam = null, bMon = null;
+let battle = null, lock = false, inBattle = false;
+let camGoal = null, lookGoal = null, lookCur = new THREE.Vector3();
+const BS = 1.6;
+const POS_P = new THREE.Vector3(-3.5, .5, 5.5);
+const POS_E = new THREE.Vector3( 3.5, .5, -3);
+
+function buildBattleScene(){
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(0x9fd8ff);
+  s.fog = new THREE.Fog(0x9fd8ff, 45, 100);
+  s.add(new THREE.HemisphereLight(0xbfe8ff, 0x3a7d2c, .95));
+  const l = new THREE.DirectionalLight(0xfff2cc, .9);
+  l.position.set(10,20,10); l.castShadow = true;
+  l.shadow.mapSize.set(1024,1024);
+  s.add(l);
+  const g = new THREE.Mesh(new THREE.CircleGeometry(40,40),
+    new THREE.MeshLambertMaterial({ color:0x6cb84e }));
+  g.rotation.x = -Math.PI/2; g.receiveShadow = true; s.add(g);
+  const padMat = new THREE.MeshLambertMaterial({ color:0x8fd06a });
+  const ePad = new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.8,.5,24), padMat);
+  ePad.position.set(POS_E.x, .25, POS_E.z); ePad.receiveShadow = true; s.add(ePad);
+  const pPad = new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.8,.5,24), padMat);
+  pPad.position.set(POS_P.x, .25, POS_P.z); pPad.receiveShadow = true; s.add(pPad);
+  for(let i=0;i<16;i++){
+    const a = i/16 * Math.PI*2;
+    const tr = new THREE.Mesh(new THREE.ConeGeometry(1.6,4,8),
+      new THREE.MeshLambertMaterial({ color:0x2e7d32 }));
+    tr.position.set(Math.cos(a)*26, 2, Math.sin(a)*26); s.add(tr);
+  }
+  const pMon = makeMonster(team[activeIdx].sp, BS);
+  pMon.position.copy(POS_P); s.add(pMon);
+  faceTo(pMon, POS_E.x, POS_E.z);
+  const eMon = makeMonster(battle.enemy.sp, BS);
+  eMon.position.copy(POS_E); s.add(eMon);
+  faceTo(eMon, POS_P.x, POS_P.z);
+
+  camGoal = new THREE.Vector3(0, 6, 14);
+  lookGoal = new THREE.Vector3(0, 2, 1);
+  lookCur.set(0,2,1);
+  return { scene:s, pMon, eMon };
+}
+function disposeScene(s){
+  s.traverse(o=>{
+    if(o.geometry) o.geometry.dispose();
+    if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());
+  });
+}
+function setOverworldUI(on){
+  for(const id of ['hud','quest','controls']) $(id).style.display = on ? 'block' : 'none';
+  $('mini').style.display = on && W.outdoor ? 'block' : 'none';
+  if(!on){ $('prompt').style.display = 'none'; $('dlg').style.display = 'none'; $('zone').classList.remove('on'); }
+}
+
+// ================= BATTLE FLOW =================
+function startBattle(enemy, trainer){
+  if(inBattle || !team.length) return;
+  inBattle = true; lock = true;
+  battle = { enemy, trainer: trainer || null, queue: trainer ? trainer.team.slice(1) : [] };
+
+  const B = buildBattleScene();
+  bScene = B.scene; bMon = { p:B.pMon, e:B.eMon };
+  bCam = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, .1, 200);
+  bCam.position.set(0, 18, 34);
+  bCam.lookAt(lookCur);
+
+  setOverworldUI(false);
+  $('vsIntro').style.display = 'flex';
+  $('enemyBox').style.display = 'block';
+  $('playerBox').style.display = 'block';
+  backToMenu();
+
+  const p = team[activeIdx];
+  $('eName').textContent = enemy.name;
+  $('eLvl').textContent = 'Lv'+enemy.level;
+  $('eType').innerHTML = typeBadge(enemy.type);
+  $('pName').textContent = p.name;
+  $('pLvl').textContent = 'Lv'+p.level;
+  $('pType').innerHTML = typeBadge(p.type);
+  refreshBattleUI();
+
+  const lines = trainer
+    ? [`${trainer.name} wants to battle!`, `${trainer.name} sent out ${enemy.name}!`, `Go! ${p.name}! I choose you!`]
+    : [`A wild ${enemy.name} appeared!`, `Go! ${p.name}! I choose you!`];
+  const seq = (i) => {
+    if(i >= lines.length) return promptPlayer();
+    log(lines[i]);
+    setTimeout(()=> seq(i+1), 1300);
+  };
+  setTimeout(()=>{
+    $('vsIntro').style.display = 'none';
+    $('battleBottom').classList.add('show');
+    seq(0);
+  }, 1400);
+}
+
+function backToMenu(){
+  $('moveMenu').style.display = 'none';
+  $('partyMenu').style.display = 'none';
+  $('mainMenu').style.display = 'grid';
+}
+function showMoves(){
+  if(lock || !battle || !bScene) return;
+  const p = team[activeIdx];
+  $('mainMenu').style.display = 'none';
+  $('moveMenu').style.display = 'grid';
+  $('moveMenu').innerHTML = p.moves.map((m,i)=>
+    `<button class="mbtn" ${m.pp<=0?'disabled':''} onclick="useMove(${i})">
+       ${m.n}<small>PP ${m.pp}/${m.ppMax}</small>
+     </button>`).join('')
+    + `<button class="mbtn wide" onclick="backToMenu()">◀ BACK</button>`;
+}
+function showParty(){
+  if(lock || !battle || !bScene) return;
+  $('mainMenu').style.display = 'none';
+  $('partyMenu').style.display = 'grid';
+  $('partyMenu').innerHTML = team.map((m,i)=>{
+    const dis = (i===activeIdx || m.hp<=0) ? 'disabled' : '';
+    const pic = PORTRAITS[m.sp.id] ? `<img src="${PORTRAITS[m.sp.id]}">` : '';
+    return `<button class="mbtn pmBtn" ${dis} onclick="switchTo(${i})">
+      ${pic}<span>${m.name}<small>Lv${m.level} • ${Math.max(0,m.hp)}/${m.maxHp} HP</small></span>
+    </button>`;
+  }).join('') + `<button class="mbtn wide" onclick="backToMenu()">◀ BACK</button>`;
+  log('Choose a Pokémon to switch to...');
+}
+$('fightBtn').onclick = showMoves;
+$('switchBtn').onclick = showParty;
+
+function promptPlayer(){
+  lock = false;
+  const p = team[activeIdx];
+  log(`What will ${p.name} do?`);
+  backToMenu();
+  updateButtons();
+}
+function updateButtons(){
+  document.querySelectorAll('#battleBottom button').forEach(b => b.disabled = lock);
+}
+function refreshBattleUI(){
+  const e = battle.enemy, p = team[activeIdx];
+  // keep the player's name, level and type in sync with the Pokémon on the field
+  $('pName').textContent = p.name;
+  $('pLvl').textContent = 'Lv'+p.level;
+  $('pType').innerHTML = typeBadge(p.type);
+  const set = (id, m) => {
+    const pct = Math.max(0, m.hp/m.maxHp*100);
+    $(id).style.width = pct+'%';
+    $(id).style.background = hpColor(pct);
+  };
+  set('eHp', e); set('pHp', p);
+  $('eHpTxt').textContent = `${Math.max(0,e.hp)}/${e.maxHp}`;
+  $('pHpTxt').textContent = `${Math.max(0,p.hp)}/${p.maxHp}`;
+}
+
+// ---- message box: typewriter + blips ----
+let typeTimer = null, actx = null;
+function blip(){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state === 'suspended') actx.resume();
+    const o = actx.createOscillator(), gn = actx.createGain();
+    o.type = 'square'; o.frequency.value = 760 + Math.random()*180;
+    gn.gain.value = .03;
+    o.connect(gn); gn.connect(actx.destination);
+    const t = actx.currentTime;
+    gn.gain.exponentialRampToValueAtTime(.001, t+.05);
+    o.start(t); o.stop(t+.06);
+  }catch(e){}
+}
+function log(msg){
+  if(typeTimer){ clearInterval(typeTimer); typeTimer = null; }
+  const el = $('blog'); el.textContent = '';
+  let i = 0;
+  typeTimer = setInterval(()=>{
+    el.textContent = msg.slice(0, ++i);
+    if(i % 2 === 0) blip();
+    if(i >= msg.length){ clearInterval(typeTimer); typeTimer = null; }
+  }, 16);
+}
+const DMG_SCALE = .45;             // scales move damage down so fights last several turns
+function eff(a,d){ return (CHART[a] && CHART[a][d]) || 1; }
+function say(msg, ms, cb){ log(msg); setTimeout(cb, ms); }
+
+function hitEffect(mesh){
+  const saved = [];
+  mesh.traverse(o=>{
+    if(o.isMesh){ saved.push([o, o.material.color.getHex()]);
+      o.material.color.setHex(0xff5544); }
+  });
+  const x0 = mesh.position.x, y0 = mesh.position.y;
+  tween(.4, k=>{
+    mesh.position.x = x0 + Math.sin(k*40)*.15*(1-k);
+    mesh.position.y = y0 + Math.sin(k*Math.PI)*.1;
+  }, ()=>{
+    saved.forEach(([o,c]) => o.material.color.setHex(c));
+    mesh.position.x = x0; mesh.position.y = y0;
+  });
+}
+
+// fx = 'tackle' for the basic move, otherwise the attacker's type
+function attackAnim(att, def, fx, onHit){
+  const scn = bScene;
+  const mid = att.position.clone().lerp(def.position, .4);
+  camGoal = new THREE.Vector3(mid.x*.3, 4.5, 10);
+  lookGoal = def.position.clone().add(new THREE.Vector3(0,1.2,0));
+
+  const a0 = att.position.clone();
+  const leap = a0.clone().lerp(def.position, .55); leap.y += (fx === 'bodyslam' ? 3.4 : fx === 'quick' ? .6 : 1.1);
+
+  tween(.3, k=>{
+    att.position.lerpVectors(a0, leap, k);
+  }, ()=>{
+    playMoveFx(scn, fx, att, def, ()=>{
+      impactBurst(scn, def.position, FX_COL[fx] || 0xffeb3b);
+      hitEffect(def);
+      onHit();
+      tween(.3, k=>{
+        att.position.lerpVectors(leap, a0, k);
+      }, ()=>{
+        camGoal = new THREE.Vector3(0,6,14);
+        lookGoal = new THREE.Vector3(0,2,1);
+      });
+    });
+  });
+}
+function faintAnim(mesh, cb){
+  const y0 = mesh.position.y;
+  tween(.7, k=>{
+    mesh.rotation.x = -k * Math.PI/2;
+    mesh.position.y = y0 - k*.4;
+  }, cb);
+}
+
+// ---- player turn ----
+window.useMove = function(i){
+  if(lock || !battle || !bScene) return;
+  const p = team[activeIdx], e = battle.enemy;
+  const pm = p.moves[i];
+  if(!pm || pm.pp <= 0) return;
+  lock = true; updateButtons(); backToMenu();
+  pm.pp--;
+
+  const m = eff(p.type, e.type);
+  const dmg = Math.floor(pm.p * (1+.08*p.level) * m * DMG_SCALE * (.85+Math.random()*.3));
+  const extra = m>1 ? " It's super effective!" : m<1 ? " It's not very effective..." : "";
+
+  say(`${p.name} used ${pm.n}!`, 900, ()=>{
+    attackAnim(bMon.p, bMon.e, pm.fx, ()=>{
+      e.hp -= dmg;
+      refreshBattleUI();
+      setTimeout(()=>{
+        if(extra) say(extra, 1100, afterPlayer);
+        else afterPlayer();
+      }, 350);
+    });
+  });
+
+  function afterPlayer(){
+    if(e.hp <= 0){
+      faintAnim(bMon.e, ()=> setTimeout(winBattle, 800));
+      return;
+    }
+    setTimeout(enemyTurn, 600);
+  }
+};
+
+// ---- switching (costs a turn) ----
+function swapPlayerMon(idx, cb){
+  const old = bMon.p;
+  tween(.35, k=>{
+    old.scale.setScalar(Math.max(.01, BS*(1-k)));
+    old.rotation.y += .25;
+  }, ()=>{
+    bScene.remove(old);
+    activeIdx = idx;
+    bMon.p = makeMonster(team[idx].sp, BS);
+    bMon.p.position.copy(POS_P);
+    bMon.p.scale.setScalar(.01);
+    faceTo(bMon.p, POS_E.x, POS_E.z);
+    bScene.add(bMon.p);
+    refreshBattleUI(); renderTeam();
+    tween(.4, k=>{
+      bMon.p.scale.setScalar(.01 + k*(BS-.01));
+      bMon.p.position.y = POS_P.y + Math.sin(k*Math.PI)*.6;
+    }, cb);
+  });
+}
+window.switchTo = function(i){
+  if(lock || !battle || !bScene) return;
+  if(i === activeIdx || !team[i] || team[i].hp <= 0) return;
+  lock = true; updateButtons();
+  const from = team[activeIdx], to = team[i];
+  say(`Come back, ${from.name}! Go, ${to.name}!`, 1000, ()=>{
+    swapPlayerMon(i, ()=>{
+      log(`Go! ${to.name}!`);
+      setTimeout(enemyTurn, 700);
+    });
+  });
+};
+
+// ---- enemy turn ----
+function enemyTurn(){
+  const p = team[activeIdx], e = battle.enemy;
+  const ei = Math.floor(Math.random()*e.moves.length);
+  const em = e.moves[ei];
+  const m = eff(e.type, p.type);
+  const dmg = Math.floor(em.p * (1+.08*e.level) * m * DMG_SCALE * (.85+Math.random()*.3));
+  const who = battle.trainer ? e.name : `Wild ${e.name}`;
+
+  say(`${who} used ${em.n}!`, 900, ()=>{
+    attackAnim(bMon.e, bMon.p, em.fx, ()=>{
+      p.hp -= dmg;
+      refreshBattleUI();
+      setTimeout(()=>{
+        if(p.hp <= 0){
+          faintAnim(bMon.p, ()=> setTimeout(loseBattle, 800));
+        } else {
+          promptPlayer();
+        }
+      }, 400);
+    });
+  });
+}
+
+// ---- ball (wild only) ----
+$('ballBtn').onclick = () => {
+  if(lock || !battle || !bScene) return;
+  lock = true; updateButtons(); backToMenu();
+  if(battle.trainer) return say("You can't catch a Trainer's Pokémon!", 1100, promptPlayer);
+  const e = battle.enemy;
+  const rate = .95 - .65 * (e.hp/e.maxHp);
+
+  say('You threw a Poké Ball!', 700, ()=>{
+    const ball = makeBall();
+    const from = bMon.p.position.clone().add(new THREE.Vector3(0,1.8,0));
+    const to = bMon.e.position.clone().add(new THREE.Vector3(0,1.2,0));
+    ball.position.copy(from); bScene.add(ball);
+    camGoal = new THREE.Vector3(1,4,10);
+    lookGoal = bMon.e.position.clone().setY(2);
+
+    tween(.55, k=>{
+      ball.position.lerpVectors(from, to, k);
+      ball.position.y += Math.sin(k*Math.PI) * 3.5;
+      ball.rotation.z += .35;
+    }, ()=>{
+      const s0 = bMon.e.scale.x;
+      tween(.35, k=> bMon.e.scale.setScalar(Math.max(.01, s0*(1-k))), ()=>{
+        const t0 = performance.now();
+        const shake = () => {
+          const el = (performance.now()-t0)/1000;
+          ball.rotation.z = Math.sin(el*22)*.55;
+          if(el < 1.1) requestAnimationFrame(shake);
+          else if(Math.random() < rate){
+            say(`Gotcha! ${e.name} was caught!`, 1400, ()=>{
+              if(team.length < 6) team.push({...e});
+              renderTeam(); endBattle();
+            });
+          } else {
+            say(`Oh no! ${e.name} broke free!`, 1100, ()=>{
+              const s1 = bMon.e.scale.x;
+              tween(.3, k=> bMon.e.scale.setScalar(s1 + k*(BS-s1)), ()=>{
+                bScene.remove(ball);
+                camGoal = new THREE.Vector3(0,6,14);
+                lookGoal = new THREE.Vector3(0,2,1);
+                lock = false; promptPlayer();
+              });
+            });
+          }
+        };
+        shake();
+      });
+    });
+  });
+};
+
+$('runBtn').onclick = () => {
+  if(lock || !battle) return;
+  lock = true; updateButtons(); backToMenu();
+  if(battle.trainer) return say("No running from a Trainer battle!", 1000, promptPlayer);
+  if(Math.random() < .75){
+    say('Got away safely!', 900, endBattle);
+  } else {
+    say("Couldn't escape!", 900, ()=> setTimeout(enemyTurn, 300));
+  }
+};
+
+// ---- trainer swaps in their next Pokémon ----
+function swapEnemy(mon){
+  const old = bMon.e;
+  tween(.35, k=>{ old.scale.setScalar(Math.max(.01, BS*(1-k))); }, ()=>{
+    bScene.remove(old);
+    battle.enemy = mon;
+    bMon.e = makeMonster(mon.sp, BS);
+    bMon.e.position.copy(POS_E); bMon.e.scale.setScalar(.01);
+    faceTo(bMon.e, POS_P.x, POS_P.z);
+    bScene.add(bMon.e);
+    $('eName').textContent = mon.name;
+    $('eLvl').textContent = 'Lv'+mon.level;
+    $('eType').innerHTML = typeBadge(mon.type);
+    refreshBattleUI();
+    tween(.4, k=>{ bMon.e.scale.setScalar(.01 + k*(BS-.01)); }, ()=>{
+      setTimeout(promptPlayer, 500);
+    });
+  });
+}
+
+// ---- battle results ----
+function winBattle(){
+  const e = battle.enemy, p = team[activeIdx];
+  p.level++; p.maxHp += 14;
+  p.hp = Math.min(p.maxHp, p.hp + 30);
+  say(`${e.name} fainted! ${p.name} grew to Lv${p.level}!`, 1600, ()=>{
+    renderTeam();
+    if(battle.queue.length){
+      const nxt = battle.queue.shift();
+      say(`${battle.trainer.name} sends out ${nxt.name}!`, 1300, ()=> swapEnemy(nxt));
+    } else if(battle.trainer){
+      const t = battle.trainer;
+      say(`${t.name} admits defeat!`, 1500, ()=>{
+        t.onBeat();
+        say(`You beat ${t.name}!`, 1400, endBattle);
+      });
+    } else {
+      endBattle();
+    }
+  });
+}
+function loseBattle(){
+  const survivor = team.findIndex(m => m.hp > 0);
+  say(`${team[activeIdx].name} fainted!`, 1300, ()=>{
+    if(survivor >= 0){
+      say(`Go! ${team[survivor].name}! I choose you!`, 1300, ()=>{
+        if(bScene){
+          bScene.remove(bMon.p);
+          activeIdx = survivor;
+          bMon.p = makeMonster(team[activeIdx].sp, BS);
+          bMon.p.position.copy(POS_P);
+          bMon.p.scale.setScalar(.01);
+          faceTo(bMon.p, POS_E.x, POS_E.z);
+          bScene.add(bMon.p);
+          tween(.4, k=> bMon.p.scale.setScalar(.01 + k*(BS-.01)));
+        }
+        refreshBattleUI(); renderTeam();
+        promptPlayer();
+      });
+    } else {
+      say('You have no more Pokémon! You hurry home to rest...', 1800, ()=>{
+        team.forEach(m => m.hp = m.maxHp);
+        endBattle(); renderTeam();
+        transition(()=> gotoWorld(OUT, 0, 6));
+      });
+    }
+  });
+}
+function endBattle(){
+  if(bScene){ disposeScene(bScene); }
+  bScene = null; bMon = null; bCam = null;
+  inBattle = false; battle = null; lock = false;
+  $('battleBottom').classList.remove('show');
+  $('enemyBox').style.display = 'none';
+  $('playerBox').style.display = 'none';
+  setOverworldUI(true);
+  renderTeam();
+  refreshQuest();
+}
+
+// ================= INPUT =================
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if(k === 'e' && !e.repeat) onInteract();
+});
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  if(bCam){ bCam.aspect = innerWidth/innerHeight; bCam.updateProjectionMatrix(); }
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ================= MAIN LOOP =================
+let gameOn = false, frameN = 0;
+function loop(){
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), .05);
+  updateAnims(dt);
+  const tSec = performance.now()/1000;
+
+  if(bScene && bCam){
+    const t = performance.now()/350;
+    if(bMon){
+      bMon.p.position.y = POS_P.y + Math.sin(t)*.07;
+      bMon.e.position.y = POS_E.y + Math.sin(t+2)*.07;
+      animFlame(bMon.p, tSec);
+      animFlame(bMon.e, tSec);
+    }
+    bCam.position.lerp(camGoal, .08);
+    lookCur.lerp(lookGoal, .1);
+    bCam.lookAt(lookCur);
+    renderer.render(bScene, bCam);
+    return;
+  }
+
+  // ---------- OVERWORLD ----------
+  let mx=0, mz=0;
+  if(gameOn && !dialogOpen && !transitioning){
+    if(keys['w']||keys['arrowup']) mz-=1;
+    if(keys['s']||keys['arrowdown']) mz+=1;
+    if(keys['a']||keys['arrowleft']) mx-=1;
+    if(keys['d']||keys['arrowright']) mx+=1;
+  }
+  let moved = 0;
+  if(mx||mz){
+    const len = Math.hypot(mx,mz), step = player.speed*dt;
+    const ux = mx/len*step, uz = mz/len*step;
+    const nx = player.pos.x + ux;
+    if(free(nx, player.pos.z)){ player.pos.x = nx; moved += Math.abs(ux); }
+    const nz = player.pos.z + uz;
+    if(free(player.pos.x, nz)){ player.pos.z = nz; moved += Math.abs(uz); }
+    player.face.set(mx/len, 0, mz/len);
+    player.dir = Math.atan2(mx, mz);
+  }
+  const px = player.pos.x, pz = player.pos.z;
+  const gy = W.heightAt(px, pz);
+  const bob = moved > 0 ? Math.abs(Math.sin(performance.now()/90))*.15 : 0;
+  player.mesh.position.set(px, gy + bob, pz);
+  let d = -player.dir - player.mesh.rotation.y;
+  while(d > Math.PI) d -= Math.PI*2;
+  while(d < -Math.PI) d += Math.PI*2;
+  player.mesh.rotation.y += d*.2;
+
+  if(follower){
+    const target = new THREE.Vector3(px, 0, pz).sub(player.face.clone().multiplyScalar(2));
+    follower.position.lerp(target, .06);
+    follower.position.y = W.heightAt(follower.position.x, follower.position.z) + (moved>0 ? Math.abs(Math.sin(performance.now()/110))*.3 : .08);
+    follower.rotation.y = player.mesh.rotation.y;
+    animFlame(follower, tSec);
+  }
+
+  camera.position.lerp(new THREE.Vector3(px, gy+13, pz+15), .08);
+  camera.lookAt(px, gy+1, pz);
+  if(W.sun){
+    W.sun.position.set(px+40, 60, pz+30);
+    W.sun.target.position.set(px, 0, pz);
+  }
+
+  if(gameOn && !dialogOpen && !transitioning){
+    for(const door of W.doors){
+      if(Math.hypot(px-door.x, pz-door.z) < door.r){ door.action(); break; }
+    }
+  }
+
+  if(W.outdoor && gameOn){
+    const zn = zoneName(px, pz);
+    if(zn !== lastZone){ lastZone = zn; showZone(zn); }
+    const g = grassAt(px, pz);
+    const zn2 = zoneName(px, pz);
+    const town = zn2 === 'Oakvale Town' || zn2 === 'Mistport City';
+    if(moved > 0 && !town && !dialogOpen && !transitioning && !inBattle){
+      encMeter -= moved;
+      if(encMeter <= 0){
+        encMeter = g ? 22 + Math.random()*30 : 45 + Math.random()*45;
+        wildEncounter(g || routeEncounter(zn2));
+      }
+    }
+  }
+
+  const near = (gameOn && !dialogOpen && !inBattle && !transitioning) ? nearestNPC() : null;
+  if(near){ $('prompt').innerHTML = `Press <b>E</b> to talk to ${near.name}`; $('prompt').style.display = 'block'; }
+  else if(!dialogOpen) $('prompt').style.display = 'none';
+
+  renderer.render(W.scene, camera);
+  frameN++;
+  if(W.outdoor && frameN % 4 === 0) drawMini();
+}
+
+// ================= START =================
+$('startBtn').onclick = () => {
+  if(!chosenStarter) return;
+  team = [ mkMon(chosenStarter, 5) ];
+  activeIdx = 0;
+  $('title').style.display = 'none';
+  gameOn = true;
+  gotoWorld(OUT, 0, 6);
+  renderTeam();
+  refreshQuest();
+  openDialog(['Welcome to PokéLands!',
+              'Professor Oak needs your help. Explore the land, talk to people with the ! mark, and walk into doors to enter buildings.',
+              'Wild Pokémon hide in tall grass. Watch out when you walk through it!']);
+};
+renderStarters();
+renderTeam();
+refreshQuest();
+OUT.scene.add(player.mesh);
+loop();
+</script>
+</body>
+</html>

@@ -95,7 +95,7 @@ export default function App() {
           <div className="brand">{NAME}</div>
           <nav>
             <a href="#work">Work</a>
-            <Link to="/anniversary">Anniversary</Link>
+            <Link to="/game">Game</Link>
             <a href="#about">About</a>
           </nav>
         </header>
