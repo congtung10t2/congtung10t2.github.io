@@ -72,6 +72,7 @@
   .mbtn:active:not(:disabled){ transform:translateY(2px); box-shadow:none; }
   .mbtn:disabled{ opacity:.4; cursor:default; }
   .mbtn small{ display:block; font-size:8px; color:#666; margin-top:5px; }
+  .mbtn .eff{ display:block; font-size:8px; margin-top:4px; font-weight:bold; }
   .mbtn.wide{ grid-column:1 / -1; }
   .pmBtn{ display:flex; align-items:center; gap:7px; text-align:left; }
   .pmBtn img{ width:26px; height:26px; flex:none; }
@@ -174,11 +175,12 @@
   <div id="menuBox">
     <div id="mainMenu" class="menuGrid">
       <button class="mbtn" id="fightBtn">FIGHT</button>
-      <button class="mbtn" id="ballBtn">BALL</button>
+      <button class="mbtn" id="bagBtn">BAG</button>
       <button class="mbtn" id="switchBtn">POKéMON</button>
       <button class="mbtn" id="runBtn">RUN</button>
     </div>
     <div id="moveMenu" class="menuGrid" style="display:none"></div>
+    <div id="bagMenu" class="menuGrid" style="display:none"></div>
     <div id="partyMenu" class="menuGrid" style="display:none"></div>
   </div>
 </div>
@@ -213,6 +215,14 @@ function mkMon(sp, lvl){
     moves:[{n:'Tackle',p:40,pp:35,ppMax:35,fx:'tackle'},
            ...TYPES[sp.type].moves.map(m=>({n:m.n, p:m.p, pp:m.pp, ppMax:m.pp, fx:m.fx}))] };
 }
+
+// ================= ITEMS / BAG =================
+const ITEMS = {
+  potion:      { name:'Potion',       heal:60  },
+  superPotion: { name:'Super Potion', heal:140 },
+  ball:        { name:"Poké Ball" },
+};
+const bag = { potion:5, superPotion:2, ball:8 };
 
 // ================= RENDERER / SHARED =================
 const renderer = new THREE.WebGLRenderer({ antialias:true });
@@ -806,6 +816,21 @@ function buildOutdoor(){
     s.add(m);
   }
 
+  // item pickups scattered along the roads (walk over them to collect)
+  wld.pickups = [];
+  const PICKUPS = [
+    {x:6,z:-30,it:'potion'}, {x:-30,z:3,it:'ball'}, {x:-45,z:-3,it:'potion'}, {x:-8,z:-60,it:'superPotion'},
+    {x:20,z:-50,it:'ball'}, {x:60,z:-4,it:'potion'}, {x:100,z:-4,it:'superPotion'}, {x:-10,z:-80,it:'ball'},
+  ];
+  const PICK_COL = { potion:0xff6b8a, superPotion:0x8e7cff, ball:0xff3b30 };
+  for(const pk of PICKUPS){
+    const m = new THREE.Mesh(new THREE.SphereGeometry(.32, 12, 12), lam(PICK_COL[pk.it]));
+    m.position.set(pk.x, heightAtWorld(pk.x, pk.z) + .45, pk.z);
+    m.castShadow = true;
+    s.add(m);
+    wld.pickups.push({ x:pk.x, z:pk.z, it:pk.it, mesh:m, taken:false });
+  }
+
   // villagers and trainers on the map
   for(const d of OUT_NPCS){
     makeNPC(s, d, d.x, d.z, heightAtWorld(d.x,d.z), wld);
@@ -1015,7 +1040,8 @@ function refreshQuest(){
   const list = [['tim','Bug Catcher Tim'],['jo','Hiker Jo'],['coral','Leader Coral']];
   $('quest').innerHTML = '<b>QUEST</b><br>Beat the 3 trainers:<br>' +
     list.map(([id,n]) => (beaten.has(id) ? '✔ ' : '○ ') + n).join('<br>') +
-    '<br>Progress ' + beaten.size + '/3';
+    '<br>Progress ' + beaten.size + '/3' +
+    '<br>Bag: Potion x' + bag.potion + ' | Super x' + bag.superPotion + ' | Ball x' + bag.ball;
 }
 function startTrainerBattle(key){
   const T = TRAINERS[key];
@@ -1024,6 +1050,7 @@ function startTrainerBattle(key){
     team: T.team.map(([id,lv]) => mkMon(speciesById(id), lv)),
     onBeat(){
       beaten.add(key);
+      bag.superPotion++; bag.ball += 2;     // trainer rewards
       ALL_NPCS.forEach(n => { if(n.trainer === key && n.marker) n.marker.visible = false; });
       refreshQuest();
     }
@@ -1394,6 +1421,7 @@ function startBattle(enemy, trainer){
 function backToMenu(){
   $('moveMenu').style.display = 'none';
   $('partyMenu').style.display = 'none';
+  $('bagMenu').style.display = 'none';
   $('mainMenu').style.display = 'grid';
 }
 function showMoves(){
@@ -1403,7 +1431,7 @@ function showMoves(){
   $('moveMenu').style.display = 'grid';
   $('moveMenu').innerHTML = p.moves.map((m,i)=>
     `<button class="mbtn" ${m.pp<=0?'disabled':''} onclick="useMove(${i})">
-       ${m.n}<small>PP ${m.pp}/${m.ppMax}</small>
+       ${m.n}<small>PP ${m.pp}/${m.ppMax}</small>${effLabel(m, p)}
      </button>`).join('')
     + `<button class="mbtn wide" onclick="backToMenu()">◀ BACK</button>`;
 }
@@ -1420,7 +1448,48 @@ function showParty(){
   }).join('') + `<button class="mbtn wide" onclick="backToMenu()">◀ BACK</button>`;
   log('Choose a Pokémon to switch to...');
 }
+// effectiveness hint shown on each move button
+function effLabel(m, p){
+  const k = eff(m.fx === 'tackle' ? 'normal' : p.type, battle.enemy.type);
+  if(k > 1) return '<span class="eff" style="color:#2e7d32">▲ SUPER EFFECTIVE</span>';
+  if(k < 1) return '<span class="eff" style="color:#c62828">▼ not very effective</span>';
+  return '';
+}
+
+// ---- BAG ----
+function showBag(){
+  if(lock || !battle || !bScene) return;
+  const btn = (id, desc, disabled) =>
+    `<button class="mbtn" ${disabled?'disabled':''} onclick="useItem('${id}')">
+       ${ITEMS[id].name} x${bag[id]}<small>${desc}</small>
+     </button>`;
+  const catchDesc = battle.trainer ? "Can't catch a Trainer's Pokémon" : 'Catch the wild Pokémon';
+  $('mainMenu').style.display = 'none';
+  $('bagMenu').style.display = 'grid';
+  $('bagMenu').innerHTML =
+    btn('potion', 'Heals 60 HP', bag.potion <= 0) +
+    btn('superPotion', 'Heals 140 HP', bag.superPotion <= 0) +
+    btn('ball', catchDesc, bag.ball <= 0 || battle.trainer) +
+    `<button class="mbtn wide" onclick="backToMenu()">◀ BACK</button>`;
+}
+window.useItem = function(id){
+  if(lock || !battle || !bScene) return;
+  if(bag[id] <= 0) return;
+  if(id === 'ball') return throwBall();
+  const p = team[activeIdx];
+  lock = true; updateButtons(); backToMenu();
+  if(p.hp >= p.maxHp){
+    return say(`${p.name} is already at full HP!`, 1000, promptPlayer);
+  }
+  bag[id]--;
+  const before = p.hp;
+  p.hp = Math.min(p.maxHp, p.hp + ITEMS[id].heal);
+  refreshBattleUI(); renderTeam(); refreshQuest();
+  say(`${p.name} recovered ${p.hp - before} HP!`, 1100, ()=> setTimeout(enemyTurn, 400));
+};
+
 $('fightBtn').onclick = showMoves;
+$('bagBtn').onclick = showBag;
 $('switchBtn').onclick = showParty;
 
 function promptPlayer(){
@@ -1620,10 +1689,12 @@ function enemyTurn(){
 }
 
 // ---- ball (wild only) ----
-$('ballBtn').onclick = () => {
+function throwBall(){
   if(lock || !battle || !bScene) return;
   lock = true; updateButtons(); backToMenu();
   if(battle.trainer) return say("You can't catch a Trainer's Pokémon!", 1100, promptPlayer);
+  if(bag.ball <= 0) return say('You have no Poké Balls left!', 1000, promptPlayer);
+  bag.ball--; refreshQuest();
   const e = battle.enemy;
   const rate = .95 - .65 * (e.hp/e.maxHp);
 
@@ -1668,7 +1739,7 @@ $('ballBtn').onclick = () => {
       });
     });
   });
-};
+}
 
 $('runBtn').onclick = () => {
   if(lock || !battle) return;
@@ -1715,7 +1786,7 @@ function winBattle(){
       const t = battle.trainer;
       say(`${t.name} admits defeat!`, 1500, ()=>{
         t.onBeat();
-        say(`You beat ${t.name}!`, 1400, endBattle);
+        say(`You beat ${t.name}! Got a Super Potion and 2 Poké Balls!`, 1800, endBattle);
       });
     } else {
       endBattle();
@@ -1858,6 +1929,18 @@ function loop(){
         encMeter = g ? 22 + Math.random()*30 : 45 + Math.random()*45;
         wildEncounter(g || routeEncounter(zn2));
       }
+    }
+  }
+
+  for(const pk of (W.pickups || [])){
+    if(pk.taken) continue;
+    pk.mesh.rotation.y += dt*2.5;
+    if(gameOn && !dialogOpen && !transitioning && Math.hypot(px-pk.x, pz-pk.z) < 1.2){
+      pk.taken = true;
+      W.scene.remove(pk.mesh);
+      bag[pk.it]++;
+      refreshQuest();
+      openDialog([`You found a ${ITEMS[pk.it].name}!`]);
     }
   }
 
