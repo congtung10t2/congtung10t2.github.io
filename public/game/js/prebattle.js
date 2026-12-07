@@ -4,11 +4,17 @@ let pendingBattle = null;
 
 function startBattle(enemy, trainer){
   if(inBattle || preBattleOpen || !team.length) return;
-  if(!team.some(m => m.hp > 0)) return;
+  const able = team.map((m,i) => ({ m, i })).filter(x => x.m.hp > 0);
+  if(!able.length) return;
+  for(const k in keys) keys[k] = false;
+  if(able.length === 1){
+    activeIdx = able[0].i;
+    beginBattle(enemy, trainer || null);
+    return;
+  }
 
   pendingBattle = { enemy, trainer: trainer || null };
   preBattleOpen = true;
-  for(const k in keys) keys[k] = false;
   setOverworldUI(false);
   renderPreBattle();
   $('preBattle').classList.add('show');

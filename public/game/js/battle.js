@@ -86,7 +86,7 @@ function beginBattle(enemy, trainer){
 
   const lines = trainer
     ? [`${trainer.name} wants to battle!`, `${trainer.name} sent out ${enemy.name}!`, `Go! ${p.name}! I choose you!`]
-    : [`A wild ${enemy.name} appeared!`, `Go! ${p.name}! I choose you!`];
+    : [`Go! ${p.name}! I choose you!`];
   const seq = (i) => {
     if(i >= lines.length) return promptPlayer();
     log(lines[i]);
