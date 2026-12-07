@@ -90,6 +90,17 @@
   #msgBox{ position:relative; flex:1; min-height:128px; font-size:12px; display:flex; align-items:center; }
   #menuBox{ width:284px; flex:none; display:flex; flex-direction:column; gap:8px; }
   .menuGrid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  #menuPanel{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:30;
+    width:min(560px,94vw); max-height:84vh; overflow:auto; display:none; font-size:10px; line-height:1.7; }
+  #menuPanel h3{ margin:0 0 8px; font-size:12px; }
+  #menuPanel .menuGrid{ margin-bottom:8px; }
+  #menuPanel .mbtn{ display:block; width:100%; margin:0 0 6px; }
+  .pCard{ display:flex; gap:10px; align-items:center; background:#fff; color:#222; border:2px solid #222;
+    border-radius:8px; padding:8px; margin-bottom:6px; }
+  .pCard img{ width:64px; height:64px; flex:none; }
+  .pInfo{ flex:1; min-width:0; }
+  .menuMsg{ color:#ffe98a; }
+  .menuHint{ opacity:.7; font-size:8px; }
   .mbtn{
     font-family:inherit; font-size:10px; line-height:1.6;
     background:#f8f8f0; color:#222; border:3px solid #222; border-radius:8px;
@@ -177,9 +188,10 @@
 <div id="quest" class="cbox"></div>
 <div id="zone"></div>
 <canvas id="mini" width="170" height="170"></canvas>
-<div id="controls" class="cbox">WASD / Arrows move &nbsp;•&nbsp; E talk &nbsp;•&nbsp; walk into doors to enter</div>
+<div id="controls" class="cbox">WASD / Arrows move &nbsp;•&nbsp; E talk &nbsp;•&nbsp; V bag &amp; Pokémon &nbsp;•&nbsp; walk into doors to enter</div>
 <div id="prompt" class="cbox"></div>
 <div id="dlg" class="cbox"><span id="dlgText"></span></div>
+<div id="menuPanel" class="cbox"></div>
 <div id="fade"></div>
 <div id="lbTop" class="lb"></div>
 <div id="lbBot" class="lb"></div>
@@ -2009,6 +2021,8 @@ function enemyTurn(){
 }
 
 // ---- ball (wild only) ----
+// Rare Candy: +1 level, +14 max HP, and the same amount healed
+function levelUp(m){ m.level++; m.maxHp += 14; m.hp = Math.min(m.maxHp, m.hp + 14); }
 function throwBall(){
   if(lock || !battle || !bScene) return;
   lock = true; updateButtons(); backToMenu();
@@ -2039,10 +2053,19 @@ function throwBall(){
           ball.rotation.z = Math.sin(el*22)*.55;
           if(el < 1.1) requestAnimationFrame(shake);
           else if(Math.random() < rate){
-            say(`Gotcha! ${e.name} was caught!`, 1400, ()=>{
-              if(team.length < 6) team.push({...e});
-              renderTeam(); endBattle();
-            });
+            const owned = team.find(m => m.sp.id === e.sp.id);
+            if(owned){
+              // already on the team: no duplicate, the caught Pokémon becomes a Rare Candy for the owned one
+              levelUp(owned);
+              say(`Gotcha! ${e.name} is already yours, so ${owned.name} ate a Rare Candy!`, 1400, ()=>{
+                say(`${owned.name} grew to Lv${owned.level}!`, 1300, ()=>{ renderTeam(); endBattle(); });
+              });
+            } else {
+              say(`Gotcha! ${e.name} was caught!`, 1400, ()=>{
+                if(team.length < 6) team.push({...e});
+                renderTeam(); endBattle();
+              });
+            }
           } else {
             say(`Oh no! ${e.name} broke free!`, 1100, ()=>{
               const s1 = bMon.e.scale.x;
@@ -2154,11 +2177,80 @@ function endBattle(){
   refreshQuest();
 }
 
+// ================= POKÉ MENU (V): bag + party stats, out of battle =================
+let menuOpen = false, menuTab = 'bag', menuUseItem = null, menuMsg = '';
+function toggleMenu(){
+  if(menuOpen) return closeMenu();
+  if(!gameOn || inBattle || transitioning || dialogOpen || introActive) return;
+  menuOpen = true; menuTab = 'bag'; menuUseItem = null; menuMsg = '';
+  for(const k in keys) keys[k] = false;
+  $('menuPanel').style.display = 'block';
+  renderMenu();
+}
+function closeMenu(){ menuOpen = false; $('menuPanel').style.display = 'none'; }
+// estimated damage of a move at a level, before the random roll and type multiplier
+const statDmg = (power, lvl) => Math.floor(power * (1 + .08*lvl) * DMG_SCALE);
+function pokeCard(m){
+  const pic = PORTRAITS[m.sp.id] ? `<img src="${PORTRAITS[m.sp.id]}">` : '';
+  const pct = Math.max(0, m.hp/m.maxHp*100);
+  const phys = m.moves[0];
+  const skills = m.moves.slice(1).map(s => `${s.n}: ${statDmg(s.p, m.level)} dmg (PP ${s.pp}/${s.ppMax})`).join('<br>');
+  return `<div class="pCard">${pic}<div class="pInfo">
+    <div><b>${m.name}</b> &nbsp;Lv${m.level} ${typeBadge(m.type)}</div>
+    <div class="miniHp"><div class="miniFill" style="width:${pct}%;background:${hpColor(pct)}"></div></div>
+    <div>HP ${Math.max(0,m.hp)} / ${m.maxHp}</div>
+    <div>Physical (${phys.n}): ${statDmg(phys.p, m.level)} dmg</div>
+    <div>Skills<br>${skills}</div>
+  </div></div>`;
+}
+function renderMenu(){
+  const tab = (id, label) => `<button class="mbtn" onclick="setMenuTab('${id}')">${menuTab===id?'▶ ':''}${label}</button>`;
+  let body = '';
+  if(menuTab === 'bag'){
+    if(menuUseItem){
+      body = `<p>Use ${ITEMS[menuUseItem].name} on which Pokémon?</p>` +
+        team.map((m,i)=> pokeCard(m) + `<button class="mbtn" onclick="menuUseOn(${i})">Use on ${m.name}</button>`).join('') +
+        `<button class="mbtn" onclick="menuUseItem=null;menuMsg='';renderMenu()">◀ BACK</button>`;
+    } else {
+      const row = (id, desc) => `<button class="mbtn" ${bag[id] > 0 ? '' : 'disabled'} onclick="menuPickItem('${id}')">
+        ${ITEMS[id].name} x${bag[id]}<small> &nbsp;${desc}</small></button>`;
+      body = row('potion', 'Heals 60 HP') + row('superPotion', 'Heals 140 HP') +
+        `<button class="mbtn" disabled>Poké Ball x${bag.ball}<small> &nbsp;Only used in battle to catch wild Pokémon</small></button>`;
+    }
+  } else {
+    body = team.map(pokeCard).join('') || '<p>No Pokémon yet.</p>';
+  }
+  $('menuPanel').innerHTML = `<h3>POKÉ MENU</h3>
+    <div class="menuGrid">${tab('bag','BAG')}${tab('party','POKÉMON')}</div>
+    ${menuMsg ? `<p class="menuMsg">${menuMsg}</p>` : ''}
+    <div>${body}</div>
+    <p class="menuHint">Press V or ESC to close</p>`;
+}
+window.setMenuTab = t => { menuTab = t; menuUseItem = null; menuMsg = ''; renderMenu(); };
+window.menuPickItem = id => { if(bag[id] > 0){ menuUseItem = id; menuMsg = ''; renderMenu(); } };
+window.menuUseOn = i => {
+  const p = team[i], id = menuUseItem;
+  if(!p || !id) return;
+  if(p.hp <= 0) menuMsg = `${p.name} has fainted and cannot be healed with items.`;
+  else if(p.hp >= p.maxHp) menuMsg = `${p.name} is already at full HP.`;
+  else {
+    const before = p.hp;
+    p.hp = Math.min(p.maxHp, p.hp + ITEMS[id].heal);
+    bag[id]--;
+    menuMsg = `${p.name} recovered ${p.hp - before} HP!`;
+    menuUseItem = null;
+    renderTeam(); refreshQuest();
+  }
+  renderMenu();
+};
+
 // ================= INPUT =================
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
+  if(k === 'escape' && menuOpen){ closeMenu(); return; }
+  if(k === 'v' && !e.repeat){ toggleMenu(); return; }
   keys[k] = true;
-  if(k === 'e' && !e.repeat) onInteract();
+  if(k === 'e' && !e.repeat && !menuOpen) onInteract();
 });
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 addEventListener('resize', ()=>{
@@ -2192,7 +2284,7 @@ function loop(){
 
   // ---------- OVERWORLD ----------
   let mx=0, mz=0;
-  if(gameOn && !dialogOpen && !transitioning && !introActive){
+  if(gameOn && !dialogOpen && !menuOpen && !transitioning && !introActive){
     if(keys['w']||keys['arrowup']) mz-=1;
     if(keys['s']||keys['arrowdown']) mz+=1;
     if(keys['a']||keys['arrowleft']) mx-=1;
@@ -2240,7 +2332,7 @@ function loop(){
     W.sun.target.position.set(px, 0, pz);
   }
 
-  if(gameOn && !dialogOpen && !transitioning){
+  if(gameOn && !dialogOpen && !menuOpen && !transitioning){
     for(const door of W.doors){
       if(Math.hypot(px-door.x, pz-door.z) < door.r){ door.action(); break; }
     }
@@ -2251,7 +2343,7 @@ function loop(){
     if(zn !== lastZone){ lastZone = zn; showZone(zn); }
     const g = W.outdoor ? grassAt(px, pz) : null;
     const town = TOWNS_NAMES.includes(zn);
-    if(moved > 0 && !town && !dialogOpen && !transitioning && !inBattle){
+    if(moved > 0 && !town && !dialogOpen && !menuOpen && !transitioning && !inBattle){
       encMeter -= moved;
       if(encMeter <= 0){
         const cave = W.encounterPool;
@@ -2264,7 +2356,7 @@ function loop(){
   for(const pk of (W.pickups || [])){
     if(pk.taken) continue;
     pk.mesh.rotation.y += dt*2.5;
-    if(gameOn && !dialogOpen && !transitioning && Math.hypot(px-pk.x, pz-pk.z) < 1.2){
+    if(gameOn && !dialogOpen && !menuOpen && !transitioning && Math.hypot(px-pk.x, pz-pk.z) < 1.2){
       pk.taken = true;
       W.scene.remove(pk.mesh);
       bag[pk.it]++;
@@ -2273,9 +2365,9 @@ function loop(){
     }
   }
 
-  const near = (gameOn && !dialogOpen && !inBattle && !transitioning) ? nearestNPC() : null;
+  const near = (gameOn && !dialogOpen && !menuOpen && !inBattle && !transitioning) ? nearestNPC() : null;
   if(near){ $('prompt').innerHTML = `Press <b>E</b> to talk to ${near.name}`; $('prompt').style.display = 'block'; }
-  else if(!dialogOpen) $('prompt').style.display = 'none';
+  else if(!dialogOpen && !menuOpen) $('prompt').style.display = 'none';
 
   renderer.render(W.scene, camera);
   frameN++;
