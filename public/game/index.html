@@ -44,6 +44,34 @@
   #fade{ position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .3s; z-index:40; }
   #fade.on{ opacity:1; }
 
+  /* ===== intro + title effects ===== */
+  .lb{ position:absolute; left:0; right:0; height:0; background:#000; z-index:31; transition:height .9s ease; }
+  #lbTop{ top:0; } #lbBot{ bottom:0; }
+  .lb.on{ height:13vh; }
+  #flash{ position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:35; }
+  #flash.go{ animation:flashAnim 1.1s ease-out; }
+  @keyframes flashAnim{ 0%{opacity:0} 12%{opacity:.85} 100%{opacity:0} }
+  #introCard{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    z-index:32; pointer-events:none; opacity:0; transition:opacity .8s;
+    background:radial-gradient(ellipse at center, rgba(10,20,50,.45), rgba(0,0,0,0) 70%); }
+  #introCard.show{ opacity:1; }
+  .ic{ position:relative; text-align:center; }
+  .ic-title{ font-size:50px; color:#f8d030; letter-spacing:6px;
+    text-shadow:4px 4px 0 #14306e,-2px 2px 0 #14306e,2px -2px 0 #14306e,-2px -2px 0 #14306e,0 0 28px rgba(248,208,48,.6); }
+  .ic-title span{ display:inline-block; opacity:0; transform:translateY(34px) scale(.5);
+    animation:letterIn .7s cubic-bezier(.2,.9,.3,1.35) forwards; }
+  @keyframes letterIn{ to{ opacity:1; transform:none; } }
+  .ic-sub{ font-size:11px; color:#cfe3ff; margin-top:24px; opacity:0; animation:fadeUp 1s 1.5s forwards; }
+  @keyframes fadeUp{ to{ opacity:1; } }
+  .spark{ position:absolute; width:5px; height:5px; border-radius:50%; background:#fff8c4;
+    box-shadow:0 0 10px 3px rgba(255,236,140,.9); pointer-events:none;
+    animation:twinkle 2.2s ease-in-out infinite; }
+  @keyframes twinkle{ 0%,100%{ opacity:0; transform:scale(.4); } 50%{ opacity:1; transform:scale(1.2); } }
+  #title{ transition:opacity 1s; }
+  #title.out{ opacity:0; pointer-events:none; }
+  #title h1{ animation:titleFloat 3.2s ease-in-out infinite; }
+  @keyframes titleFloat{ 50%{ transform:translateY(-6px); } }
+
   #enemyBox{ top:14px; left:14px; width:272px; display:none; z-index:9; }
   #playerBox{ right:14px; bottom:196px; width:272px; display:none; z-index:9; }
   .brow{ display:flex; justify-content:space-between; align-items:center; font-size:11px; }
@@ -153,6 +181,10 @@
 <div id="prompt" class="cbox"></div>
 <div id="dlg" class="cbox"><span id="dlgText"></span></div>
 <div id="fade"></div>
+<div id="lbTop" class="lb"></div>
+<div id="lbBot" class="lb"></div>
+<div id="flash"></div>
+<div id="introCard"></div>
 
 <div id="vsIntro">VS</div>
 
@@ -677,6 +709,8 @@ const TRAINERS = {
 const OUT_NPCS = [
   { name:'Villager', x:7, z:-8, shirt:0xffb74d,
     lines:['The road north leads to Route 1.','Watch out for tall grass. Wild Pokémon hide there!'] },
+  { name:'Nurse Mai', x:19, z:-5, shirt:0xff8fb1, hat:0xffffff, heal:true, talkR:3.4, cooldown:90000,
+    lines:['Hello, trainer! I can heal your Pokémon for free.','Come back and see me any time. Your team needs a rest between battles.'] },
   { name:'Sailor', x:91, z:-2, shirt:0x42a5f5,
     lines:['The lake bridge is the quickest way to Mistport.'] },
   { name:'Bug Catcher Tim', x:0, z:-72, shirt:0x7cb342, trainer:'tim' },
@@ -721,9 +755,10 @@ function makeNPC(parent, d, x, z, y, wld){
   bx(.7,.6,.45, 0x2b3a67, 0,.3,0, g);
   let marker = null;
   if(d.trainer){ marker = bangSprite('!', '#ffd600'); g.add(marker); }
+  if(d.heal){ marker = bangSprite('+', '#43a047'); g.add(marker); }
   parent.add(g);
   const npc = { name:d.name, x, z, mesh:g, lines:d.lines, trainer:d.trainer, heal:d.heal,
-                talkR:d.talkR || 2.8, marker };
+                talkR:d.talkR || 2.8, marker, cooldown:d.cooldown || 0, lastHeal:0 };
   wld.npcs.push(npc);
   ALL_NPCS.push(npc);
   return npc;
@@ -1012,6 +1047,13 @@ function nearestNPC(){
 }
 function talkTo(n){
   if(n.heal){
+    if(n.cooldown){
+      const left = n.lastHeal ? n.cooldown - (performance.now() - n.lastHeal) : 0;
+      if(left > 0){
+        return openDialog([`Your Pokémon are still resting. Come back in ${Math.ceil(left/1000)} seconds!`]);
+      }
+      n.lastHeal = performance.now();
+    }
     openDialog(n.lines, ()=>{
       team.forEach(m => m.hp = m.maxHp);
       renderTeam();
@@ -1870,7 +1912,7 @@ function loop(){
 
   // ---------- OVERWORLD ----------
   let mx=0, mz=0;
-  if(gameOn && !dialogOpen && !transitioning){
+  if(gameOn && !dialogOpen && !transitioning && !introActive){
     if(keys['w']||keys['arrowup']) mz-=1;
     if(keys['s']||keys['arrowdown']) mz+=1;
     if(keys['a']||keys['arrowleft']) mx-=1;
@@ -1904,8 +1946,15 @@ function loop(){
     animFlame(follower, tSec);
   }
 
-  camera.position.lerp(new THREE.Vector3(px, gy+13, pz+15), .08);
-  camera.lookAt(px, gy+1, pz);
+  if(introActive){
+    introT += dt;
+    const k = Math.min(introT/INTRO_DUR, 1), e = 1 - Math.pow(1-k, 3);   // ease-out cubic
+    camera.position.lerpVectors(new THREE.Vector3(px-25, 85, pz+75), new THREE.Vector3(px, gy+13, pz+15), e);
+    camera.lookAt(px, gy + 1 + (1-e)*6, pz);
+  } else {
+    camera.position.lerp(new THREE.Vector3(px, gy+13, pz+15), .08);
+    camera.lookAt(px, gy+1, pz);
+  }
   if(W.sun){
     W.sun.position.set(px+40, 60, pz+30);
     W.sun.target.position.set(px, 0, pz);
@@ -1954,22 +2003,63 @@ function loop(){
 }
 
 // ================= START =================
+// ---- intro: letterbox, flash, title card, camera swoop down onto the player ----
+const INTRO_DUR = 5.5;
+let introActive = false, introT = 0;
+function makeSparkles(parent, n){
+  for(let i=0;i<n;i++){
+    const sp = document.createElement('i');
+    sp.className = 'spark';
+    sp.style.left = (Math.random()*100) + '%';
+    sp.style.top = (Math.random()*100) + '%';
+    sp.style.animationDelay = (Math.random()*2.5) + 's';
+    sp.style.animationDuration = (1.6 + Math.random()*1.8) + 's';
+    parent.appendChild(sp);
+  }
+}
+function showIntroCard(){
+  const c = $('introCard');
+  c.innerHTML = '<div class="ic"><div class="ic-title"></div><div class="ic-sub">A journey begins...</div></div>';
+  const t = c.querySelector('.ic-title');
+  'POKÉLANDS'.split('').forEach((ch,i)=>{
+    const s = document.createElement('span');
+    s.textContent = ch;
+    s.style.animationDelay = (0.15 + i*0.09) + 's';
+    t.appendChild(s);
+  });
+  makeSparkles(c, 45);
+  c.classList.add('show');
+  setTimeout(()=> c.classList.remove('show'), INTRO_DUR*1000 - 900);
+}
+function playIntro(){
+  introActive = true; introT = 0;
+  $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
+  $('lbTop').classList.add('on'); $('lbBot').classList.add('on');
+  $('title').classList.add('out');
+  setTimeout(()=> { $('title').style.display = 'none'; }, 1000);
+  showIntroCard();
+  setTimeout(()=>{
+    introActive = false;
+    $('lbTop').classList.remove('on'); $('lbBot').classList.remove('on');
+    openDialog(['Welcome to PokéLands!',
+                'Professor Oak needs your help. Explore the land, talk to people with the ! mark, and walk into doors to enter buildings.',
+                'Wild Pokémon hide in tall grass. Watch out when you walk through it! Nurse Mai outside the Poké Center heals for free.']);
+  }, INTRO_DUR*1000 + 300);
+}
 $('startBtn').onclick = () => {
   if(!chosenStarter) return;
   team = [ mkMon(chosenStarter, 5) ];
   activeIdx = 0;
-  $('title').style.display = 'none';
   gameOn = true;
   gotoWorld(OUT, 0, 6);
   renderTeam();
   refreshQuest();
-  openDialog(['Welcome to PokéLands!',
-              'Professor Oak needs your help. Explore the land, talk to people with the ! mark, and walk into doors to enter buildings.',
-              'Wild Pokémon hide in tall grass. Watch out when you walk through it!']);
+  playIntro();
 };
 renderStarters();
 renderTeam();
 refreshQuest();
+makeSparkles($('title'), 40);
 OUT.scene.add(player.mesh);
 loop();
 </script>
