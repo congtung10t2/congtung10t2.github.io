@@ -226,9 +226,11 @@ const TYPES = {
   grass:   { icon:'🌿', color:0x78c850, css:'#78c850', moves:[{n:'Vine Whip',p:45,pp:25,fx:'vinewhip'},{n:'Razor Leaf',p:55,pp:25,fx:'razorleaf'}] },
   electric:{ icon:'⚡', color:0xf8d030, css:'#f8d030', moves:[{n:'Thunder Shock',p:40,pp:30,fx:'thundershock'},{n:'Thunderbolt',p:70,pp:15,fx:'thunderbolt'}] },
   normal:  { icon:'⭐', color:0xa8a878, css:'#a8a878', moves:[{n:'Quick Attack',p:40,pp:30,fx:'quick'},{n:'Body Slam',p:60,pp:15,fx:'bodyslam'}] },
+  ground:  { icon:'🪨', color:0xb08850, css:'#b08850', moves:[{n:'Mud Slap',p:40,pp:30,fx:'mud'},{n:'Earthquake',p:70,pp:12,fx:'quake'}] },
 };
-const CHART = { fire:{grass:2,water:.5}, water:{fire:2,grass:.5}, grass:{water:2,fire:.5},
-  electric:{water:2,grass:.5} };
+// CHART[attacker type][defender type] -> multiplier
+const CHART = { fire:{grass:2,water:.5}, water:{fire:2,grass:.5,ground:2}, grass:{water:2,fire:.5,ground:2},
+  electric:{water:2,grass:.5}, ground:{electric:2,fire:2,grass:.5} };
 const SPECIES = [
   { id:'pikachu',    name:'Pikachu',   type:'electric' },
   { id:'charmander', name:'Charmander',type:'fire'     },
@@ -236,6 +238,13 @@ const SPECIES = [
   { id:'bulbasaur',  name:'Bulbasaur', type:'grass'    },
   { id:'rattata',    name:'Rattata',   type:'normal'   },
   { id:'pidgey',     name:'Pidgey',    type:'normal'   },
+  { id:'sandshrew',  name:'Sandshrew', type:'ground'   },
+  { id:'diglett',    name:'Diglett',   type:'ground'   },
+  { id:'magikarp',   name:'Magikarp',  type:'water'    },
+  { id:'psyduck',    name:'Psyduck',   type:'water'    },
+  { id:'vulpix',     name:'Vulpix',    type:'fire'     },
+  { id:'magnemite',  name:'Magnemite', type:'electric' },
+  { id:'oddish',     name:'Oddish',    type:'grass'    },
 ];
 const STARTERS = SPECIES.slice(0,4);
 let chosenStarter = null;
@@ -282,16 +291,18 @@ function bx(w,h,d,c,x,y,z,parent){
 }
 
 // ================= MAP LAYOUT =================
-const HALF = 150;                 // map runs -150..150 on x and z
-const S = 1024/(HALF*2);          // canvas pixels per world unit
+const HALF = 300;                 // map runs -300..300 on x and z
+const CANVAS = 2048;              // ground texture size
+const S = CANVAS/(HALF*2);        // canvas pixels per world unit
 const WALL_H = 3.2;
 const OAK  = { x:0,  z:0, flat:22 };     // starting town
 const MIST = { x:95, z:0, flat:26 };     // big city to the east
 const LAKE = { x0:28, x1:52, z0:-14, z1:14 };
 const ROADS = [
-  [0,-5, 0,-84],        // north: to Route 1
-  [0,0, 114,0],         // east: over the lake bridge to Mistport
+  [0,-5, 0,-200],       // north: Route 1 up to the Dark Cave
+  [0,0, 262,0],         // east: lake bridge, Mistport, Harbor pier
   [0,0, -74,0],         // west: into the forest
+  [0,0, 0,208],         // south: to the desert oasis
 ];
 const BUILDINGS = [
   { id:'lab',     name:'PROF. LAB', x:-14, z:8,   w:8,  d:7, h:3.2, wall:0xf3e7c9, roof:0x3f7fd9, kind:'home',   npc:'prof'  },
@@ -301,13 +312,19 @@ const BUILDINGS = [
   { id:'house3',  name:'HOUSE',     x:86,  z:-9,  w:7,  d:7, h:3,   wall:0xe6f5c9, roof:0x6d4c41, kind:'home',   npc:'kid'   },
   { id:'center2', name:'POKÉ CENTER', x:84, z:9,  w:9,  d:7, h:3.6, wall:0xffffff, roof:0xe53935, kind:'center', npc:'nurse' },
   { id:'gym',     name:'GYM',       x:110, z:9,  w:11, d:9, h:4.4, wall:0x9fb8d9, roof:0x1e88e5, kind:'gym',    npc:'coral' },
+  { id:'harbor1', name:'HOUSE',     x:172, z:-10, w:7,  d:7, h:3,   wall:0xfff1d6, roof:0x2a9d8f, kind:'home',   npc:'kid'   },
+  { id:'harbor2', name:'POKÉ CENTER', x:172, z:12, w:9, d:7, h:3.6, wall:0xffffff, roof:0xe53935, kind:'center', npc:'nurse' },
+  { id:'oasis1',  name:'HOUSE',     x:-14, z:212, w:7,  d:7, h:3,   wall:0xf4d9a0, roof:0xb5651d, kind:'home',   npc:'lass', link:'x' },
+  { id:'oasis2',  name:'POKÉ CENTER', x:14, z:212, w:9, d:7, h:3.6, wall:0xffffff, roof:0xe53935, kind:'center', npc:'nurse', link:'x' },
+  { id:'cave',    name:'DARK CAVE', x:0, z:-205, w:10, d:9, h:4,   wall:0x5c5c66, roof:0x33333b, kind:'dungeon', npc:null },
 ];
 // each door sits just in front of its building, facing the nearest road, and gets a short path to it
 for(const b of BUILDINGS){
   b.face = b.z > 0 ? -1 : 1;
   b.doorX = b.x;
   b.doorZ = b.z + b.face*(b.d/2 + 1.8);
-  ROADS.push([b.doorX, b.doorZ, b.doorX, 0]);
+  if(b.link === 'x') ROADS.push([b.doorX, b.doorZ, 0, b.doorZ]);   // desert: link sideways to the south road
+  else ROADS.push([b.doorX, b.doorZ, b.doorX, 0]);
 }
 // tall grass: wild Pokémon only appear here
 const GRASS_ZONES = [
@@ -340,23 +357,71 @@ function inLake(x,z){ return x > LAKE.x0 && x < LAKE.x1 && z > LAKE.z0 && z < LA
 function baseHill(x,z){
   return 2.4*Math.sin(x*.035+1.3)*Math.cos(z*.03) + 1.6*Math.sin(z*.07 - x*.025) + .8*Math.cos((x+z)*.11);
 }
-function heightAtWorld(x,z){
-  if(inLake(x,z)) return -1.2;
+const HARBOR = { x:172, z:0, flat:18 };
+const ISLAND = { x0:255, x1:275, z0:-8, z1:8 };          // Captain Wave's island at the end of the pier
+function inIsland(x,z){ return x > ISLAND.x0 && x < ISLAND.x1 && z > ISLAND.z0 && z < ISLAND.z1; }
+// normal land: rolling hills, flattened around towns and roads, with a mountain in the far north
+function landHeight(x,z){
   const d = Math.min(roadDist(x,z)-2,
                      Math.hypot(x-OAK.x, z-OAK.z) - OAK.flat,
                      Math.hypot(x-MIST.x, z-MIST.z) - MIST.flat,
+                     Math.hypot(x-HARBOR.x, z-HARBOR.z) - HARBOR.flat,
                      lakeDist(x,z) - 3);
-  return baseHill(x,z) * Math.max(0, Math.min(1, d/18));
+  let h = baseHill(x,z) * Math.max(0, Math.min(1, d/18));
+  const peak = Math.max(0, Math.min(1, (-z-215)/15));          // zero near the cave so it stays buildable
+  h += 12*Math.exp(-(x*x + (z+262)*(z+262))/2000) * peak;
+  return h;
+}
+function heightAtWorld(x,z){
+  if(inLake(x,z)) return -1.2;
+  const seaT = inIsland(x,z) ? 0 : Math.max(0, Math.min(1, (x-198)/8));  // shoreline drops into the sea
+  const dT = Math.max(0, Math.min(1, (z-140)/10));                        // blend into the desert
+  let land = landHeight(x,z);
+  if(dT > 0){
+    const flat = Math.max(0, Math.min(1, Math.min(roadDist(x,z)-2, Math.hypot(x, z-212)-22) / 14));
+    const dunes = 3*Math.sin(x*.05)*Math.cos(z*.04) + 1.2*Math.sin(x*.13 + z*.07);
+    land = land*(1-dT) + dunes*flat*dT;
+  }
+  return land*(1-seaT) + (-2.5)*seaT;
 }
 
 function hex(c){ return '#' + c.toString(16).padStart(6,'0'); }
 let GROUND_CV = null;
+// desert sand in the south and rocky mountain ground in the north
+function paintRegions(g, P){
+  const sandTop = P(160);
+  const dg = g.createLinearGradient(0, P(138), 0, sandTop);
+  dg.addColorStop(0, 'rgba(230,201,138,0)'); dg.addColorStop(1, 'rgba(230,201,138,1)');
+  g.fillStyle = dg; g.fillRect(0, P(138), CANVAS, sandTop - P(138));
+  g.fillStyle = '#e6c98a'; g.fillRect(0, sandTop, CANVAS, CANVAS - sandTop);
+  for(let i=0;i<3500;i++){
+    g.fillStyle = Math.random() < .5 ? 'rgba(190,150,90,.25)' : 'rgba(255,238,190,.28)';
+    g.beginPath(); g.arc(Math.random()*CANVAS, sandTop + Math.random()*(CANVAS-sandTop), 2+Math.random()*5, 0, Math.PI*2); g.fill();
+  }
+  const rockBot = P(-168);
+  g.fillStyle = '#6f757d'; g.fillRect(0, 0, CANVAS, rockBot);
+  for(let i=0;i<3500;i++){
+    g.fillStyle = Math.random() < .5 ? 'rgba(60,64,72,.35)' : 'rgba(175,181,190,.25)';
+    g.beginPath(); g.arc(Math.random()*CANVAS, Math.random()*rockBot, 2+Math.random()*5, 0, Math.PI*2); g.fill();
+  }
+}
+// the sea east of the lake, the shoreline, the pier and Harbor Island
+function paintSea(g, P){
+  g.fillStyle = '#e9d9a0'; g.fillRect(P(193), 0, (198-193)*S, CANVAS);
+  g.fillStyle = '#2f7fc1'; g.fillRect(P(198), 0, CANVAS - P(198), CANVAS);
+  for(let i=0;i<1500;i++){
+    g.fillStyle = Math.random() < .5 ? 'rgba(180,230,255,.35)' : 'rgba(20,80,140,.3)';
+    g.beginPath(); g.arc(P(198)+Math.random()*(CANVAS-P(198)), Math.random()*CANVAS, 2+Math.random()*4, 0, Math.PI*2); g.fill();
+  }
+  g.fillStyle = '#9a6a35'; g.fillRect(P(198), P(-3), (255-198)*S, 6*S);          // pier planks
+  g.fillStyle = '#e9d9a0'; g.fillRect(P(ISLAND.x0), P(ISLAND.z0), (ISLAND.x1-ISLAND.x0)*S, (ISLAND.z1-ISLAND.z0)*S);
+}
 function paintGround(){
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024;
+  const cv = document.createElement('canvas'); cv.width = CANVAS; cv.height = CANVAS;
   const g = cv.getContext('2d');
   const P = v => (v + HALF) * S;
-  g.fillStyle = '#5fa843'; g.fillRect(0,0,1024,1024);
-  for(let i=0;i<3000;i++){
+  g.fillStyle = '#5fa843'; g.fillRect(0,0,CANVAS,CANVAS);
+  for(let i=0;i<9000;i++){
     g.fillStyle = Math.random()<.5 ? 'rgba(40,90,30,.22)' : 'rgba(170,220,110,.2)';
     g.beginPath(); g.arc(Math.random()*1024, Math.random()*1024, 2+Math.random()*6, 0, Math.PI*2); g.fill();
   }
@@ -365,6 +430,7 @@ function paintGround(){
     gr.addColorStop(0,'rgba(25,80,20,.95)'); gr.addColorStop(1,'rgba(25,80,20,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(P(z.x),P(z.z),z.r*S,0,Math.PI*2); g.fill();
   }
+  paintRegions(g, P);
   g.fillStyle = '#e6d59a';
   g.fillRect(P(LAKE.x0-1.5), P(LAKE.z0-1.5), (LAKE.x1-LAKE.x0+3)*S, (LAKE.z1-LAKE.z0+3)*S);
   g.fillStyle = '#3a8fd6';
@@ -375,9 +441,10 @@ function paintGround(){
   for(const r of ROADS) stroke(r, 5.6, '#b58d4e');
   for(const r of ROADS) stroke(r, 4, '#dcb878');
   g.fillStyle = '#9a6a35'; g.fillRect(P(LAKE.x0), P(-3), (LAKE.x1-LAKE.x0)*S, 6*S);     // bridge planks
-  for(const t of [OAK, MIST]){ g.fillStyle = '#e0c28a'; g.beginPath(); g.arc(P(t.x),P(t.z),6*S,0,Math.PI*2); g.fill(); }
+  paintSea(g, P);
+  for(const t of [OAK, MIST, HARBOR]){ g.fillStyle = '#e0c28a'; g.beginPath(); g.arc(P(t.x),P(t.z),6*S,0,Math.PI*2); g.fill(); }
   const fl = ['#ffffff','#ffe066','#ff8fb1','#c39bff'];
-  for(let i=0;i<700;i++){ g.fillStyle = fl[i%4]; g.fillRect(Math.random()*1024, Math.random()*1024, 3, 3); }
+  for(let i=0;i<2000;i++){ g.fillStyle = fl[i%4]; g.fillRect(Math.random()*CANVAS, Math.random()*CANVAS, 4, 4); }
   for(const b of BUILDINGS){ g.fillStyle = hex(b.roof); g.fillRect(P(b.x-b.w/2), P(b.z-b.d/2), b.w*S, b.d*S); }
   return cv;
 }
@@ -518,9 +585,75 @@ function buildGeneric(g, sp){
     add(g, SPH(.06,8,8), 0x111111, .26*s,.9,-.69);
   }
 }
+function buildSandshrew(g){
+  const T=0xe0b765, D=0x8a5a2b;
+  add(g, SPH(.55,16,16), T, 0,.6,0, 0,0,0, 1,.9,1.05);
+  add(g, SPH(.42,14,14), T, 0,1.2,-.15);
+  add(g, CON(.16,.45,8), D, 0,1.6,.1);                       // spiky back
+  for(const s of [-1,1]){
+    add(g, SPH(.07,10,10), 0x111111, .16*s,1.28,-.5);
+    add(g, SPH(.2,10,10), 0x6b4423, .3*s,.12,-.1, 0,0,0, .9,.5,1.1);
+    add(g, CON(.05,.2,6), 0xffffff, .3*s,-.02,-.3, 1.4,0,0);
+  }
+}
+function buildDiglett(g){
+  const B=0x8b5a3c, PK=0xf0a0a0;
+  add(g, SPH(.5,16,16), B, 0,.35,0, 0,0,0, 1,.7,1);
+  add(g, SPH(.4,14,14), 0xc9885a, 0,.95,0);
+  for(const s of [-1,1]) add(g, SPH(.07,10,10), 0x111111, .15*s,1.0,-.36);
+  add(g, SPH(.09,8,8), PK, 0,.9,-.42);
+}
+function buildMagikarp(g){
+  const O=0xff8c2a, W=0xffffff;
+  add(g, SPH(.5,16,16), O, 0,.6,0, 0,0,0, .8,.7,1.5);
+  add(g, CON(.2,.35,4), 0xffa550, 0,1.0,.1);                  // top fin
+  add(g, CON(.28,.4,4), O, 0,.6,1.0, Math.PI/2,0,0);          // tail
+  for(const s of [-1,1]){
+    add(g, SPH(.09,8,8), W, .2*s,.72,-.6);
+    add(g, SPH(.04,8,8), 0x111111, .22*s,.72,-.66);
+  }
+}
+function buildPsyduck(g){
+  const Y=0xf5d442;
+  add(g, SPH(.5,16,16), Y, 0,.6,0, 0,0,0, 1,1.05,.9);
+  add(g, SPH(.42,14,14), Y, 0,1.2,-.1);
+  add(g, BOX(.4,.12,.18), 0xf0a030, 0,1.12,-.5);              // bill
+  for(const s of [-1,1]){
+    add(g, SPH(.06,8,8), 0x111111, .16*s,1.3,-.36);
+    add(g, CON(.1,.4,6), Y, .5*s,.7,-.1, 0,0,-.9*s);          // arms
+  }
+}
+function buildVulpix(g){
+  const F=0xf3a040, CR=0xfff3d0;
+  add(g, SPH(.45,16,16), F, 0,.6,0, 0,0,0, 1,.85,1.2);
+  add(g, SPH(.38,14,14), F, 0,1.15,-.25);
+  for(const s of [-1,1]){
+    add(g, CON(.1,.35,6), 0xd96a2a, .2*s,1.6,-.25);
+    add(g, SPH(.05,8,8), 0x111111, .14*s,1.2,-.58);
+  }
+  for(const x of [-.2,0,.2]) add(g, CON(.07,.55,6), CR, x,.8,.75, .5,0,0);   // tails
+}
+function buildMagnemite(g){
+  const M=0xb0b8c0, MG=0x8a9098;
+  add(g, SPH(.45,16,16), M, 0,1.0,0);
+  add(g, SPH(.2,10,10), 0xffffff, 0,1.0,-.42);
+  add(g, SPH(.08,8,8), 0x111111, 0,1.0,-.6);
+  for(const [x,y] of [[-.55,1.4],[.55,1.4],[0,1.75]]) add(g, SPH(.18,10,10), MG, x,y,0);
+  add(g, BOX(1.2,.06,.22), 0x777777, 0,1.0,0.2);              // wing bar
+}
+function buildOddish(g){
+  const B=0x4a7fd0, LF=0x3f9f40;
+  add(g, SPH(.5,16,16), B, 0,.6,0, 0,0,0, 1,1.05,1);
+  add(g, CON(.22,.55,6), LF, -.2,1.25,0, 0,0,.4);
+  add(g, CON(.22,.55,6), LF, .2,1.25,0, 0,0,-.4);
+  add(g, CON(.2,.5,6), LF, 0,1.4,-.1);
+  for(const s of [-1,1]) add(g, SPH(.06,8,8), 0x111111, .17*s,.78,-.44);
+}
 const BUILDERS = {
   pikachu:buildPikachu, charmander:buildCharmander, squirtle:buildSquirtle,
   bulbasaur:buildBulbasaur, rattata:buildRattata, pidgey:buildPidgey,
+  sandshrew:buildSandshrew, diglett:buildDiglett, magikarp:buildMagikarp,
+  psyduck:buildPsyduck, vulpix:buildVulpix, magnemite:buildMagnemite, oddish:buildOddish,
 };
 function makeMonster(sp, scale=1){
   const g = new THREE.Group();
@@ -625,7 +758,8 @@ function spawnFollower(){
 // ================= WORLD BUILDING: TREES, ROCKS, HOUSES =================
 const placed = [];
 function canPlace(x,z,r){
-  if(Math.abs(x)>130 || Math.abs(z)>130) return false;
+  if(Math.abs(x)>280 || Math.abs(z)>280) return false;
+  if(x > 196 || z > 146 || z < -168) return false;     // no trees in the sea, desert or dark mountain
   if(roadDist(x,z) < 4.5+r) return false;
   if(Math.hypot(x-OAK.x,z-OAK.z) < OAK.flat+3) return false;
   if(Math.hypot(x-MIST.x,z-MIST.z) < MIST.flat+3) return false;
@@ -660,6 +794,16 @@ function scatter(parent, cx, cz, rad, count, wld){
       made++;
     }
   }
+}
+function makeCactus(parent, x, z){
+  const g = new THREE.Group();
+  g.position.set(x, heightAtWorld(x,z), z);
+  g.rotation.y = Math.random()*Math.PI;
+  const c = 0x3e8e41;
+  bx(.5,2.4,.5, c, 0,1.2,0, g);
+  bx(.9,.4,.4, c, .4,1.4,0, g);  bx(.4,.9,.4, c, .62,1.8,0, g);
+  bx(.9,.4,.4, c, -.35,1.0,0, g); bx(.4,.7,.4, c, -.57,1.35,0, g);
+  parent.add(g);
 }
 function makeSign(text, col){
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
@@ -705,7 +849,30 @@ const TRAINERS = {
   coral: { name:'Leader Coral', team:[['squirtle',10],['pikachu',10],['charmander',11]],
            before:['Welcome to the Mistport Gym!','Show me what you can do!'],
            after:['You earned the Mistport Badge. Take care!'] },
+  wave:  { name:'Captain Wave', team:[['magikarp',8],['psyduck',9],['squirtle',10]],
+           before:['Ahoy! The open sea is MY territory.','Prove you can handle the waves!'],
+           after:['The tide is turning... You win, trainer!'] },
+  dune:  { name:'Ranger Dune', team:[['sandshrew',11],['diglett',11],['rattata',12]],
+           before:['This desert is harsh. Are you tough enough?'],
+           after:['The sand shifts in your favor now. Go on!'] },
+  guardian: { name:'Guardian Rex', team:[['diglett',13],['magnemite',13],['sandshrew',14]],
+           before:['Halt! Only the strong may go deeper into the dark.'],
+           after:['Impressive. Go on, deeper into the cave...'] },
+  vale:  { name:'Champion Vale', team:[['vulpix',16],['magnemite',16],['oddish',16],['charmander',17]],
+           before:['So you reached the deepest cave. I am Champion Vale!','Let\'s see your true power!'],
+           after:['You have beaten the Champion. Welcome to the top!'] },
 };
+// the story: beat each trainer in order (any order works, this is the suggested path)
+const STORY = [
+  ['tim',      'Bug Catcher Tim',  'Beat Bug Catcher Tim on Route 1'],
+  ['jo',       'Hiker Jo',         'Beat Hiker Jo in the Whispering Forest'],
+  ['coral',    'Leader Coral',     'Beat Leader Coral at the Mistport Gym'],
+  ['wave',     'Captain Wave',     'Beat Captain Wave on the island in the sea'],
+  ['dune',     'Ranger Dune',      'Beat Ranger Dune in the Dune Desert'],
+  ['guardian', 'Guardian Rex',     'Get past Guardian Rex in the Dark Cave'],
+  ['vale',     'Champion Vale',    'Defeat Champion Vale, deepest in the cave'],
+];
+const currentObjective = () => { const o = STORY.find(([id]) => !beaten.has(id)); return o ? o[2] : null; };
 const OUT_NPCS = [
   { name:'Villager', x:7, z:-8, shirt:0xffb74d,
     lines:['The road north leads to Route 1.','Watch out for tall grass. Wild Pokémon hide there!'] },
@@ -715,12 +882,14 @@ const OUT_NPCS = [
     lines:['The lake bridge is the quickest way to Mistport.'] },
   { name:'Bug Catcher Tim', x:0, z:-72, shirt:0x7cb342, trainer:'tim' },
   { name:'Hiker Jo', x:-64, z:-4, shirt:0x8d6e63, trainer:'jo' },
+  { name:'Captain Wave', x:265, z:-3, shirt:0x1e88e5, trainer:'wave' },
+  { name:'Ranger Dune', x:0, z:186, shirt:0xc0a060, trainer:'dune' },
 ];
 function profLines(){
-  if(beaten.size >= 3) return ['You beat them all! Incredible!','You are a true PokéLands champion!'];
-  return ['Welcome, trainer! Here is what I need you to do:',
-          'Beat Bug Catcher Tim (north, Route 1), Hiker Jo (west forest), and Leader Coral (the Mistport Gym).',
-          'You have beaten ' + beaten.size + ' of 3 so far.'];
+  const o = currentObjective();
+  if(!o) return ['You beat the whole story! Incredible!','You are a true PokéLands champion!'];
+  return ['Welcome, trainer! Here is your next goal:', o,
+          'You have beaten ' + beaten.size + ' of ' + STORY.length + ' trainers so far.'];
 }
 const INT_NPCS = {
   prof:  { name:'Prof. Oak', x:-3, z:-1, shirt:0xf5f5f5, hat:0x9e9e9e, lines:profLines },
@@ -770,7 +939,7 @@ let W = OUT;
 function buildOutdoor(){
   const s = new THREE.Scene();
   s.background = new THREE.Color(0x87ceeb);
-  s.fog = new THREE.Fog(0x87ceeb, 110, 250);
+  s.fog = new THREE.Fog(0x87ceeb, 160, 340);
   s.add(new THREE.HemisphereLight(0xbfe8ff, 0x3a7d2c, .9));
   const sun = new THREE.DirectionalLight(0xfff2cc, .9);
   sun.castShadow = true;
@@ -780,10 +949,10 @@ function buildOutdoor(){
   sun.shadow.mapSize.set(2048,2048);
   s.add(sun); s.add(sun.target);
   const wld = { scene:s, outdoor:true, sun, rects:[], circles:[], npcs:[], grass:GRASS_ZONES, doors:[],
-                minX:-134, maxX:134, minZ:-134, maxZ:134, heightAt:heightAtWorld };
+                minX:-290, maxX:290, minZ:-290, maxZ:290, heightAt:heightAtWorld };
 
   // ground: heightfield displaced from heightAtWorld, textured by the painted canvas
-  const gg = new THREE.PlaneGeometry(HALF*2, HALF*2, 160, 160);
+  const gg = new THREE.PlaneGeometry(HALF*2, HALF*2, 280, 280);
   gg.rotateX(-Math.PI/2);
   const pos = gg.attributes.position, uv = gg.attributes.uv;
   for(let i=0;i<pos.count;i++){
@@ -809,6 +978,18 @@ function buildOutdoor(){
   wld.rects.push({x0:LAKE.x0, x1:LAKE.x1, z0:LAKE.z0, z1:-3});
   wld.rects.push({x0:LAKE.x0, x1:LAKE.x1, z0:3,       z1:LAKE.z1});
 
+  // the sea: water plane, pier across it to Harbor Island, and solid water everywhere else
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(108, 620),
+    new THREE.MeshLambertMaterial({ color:0x2f7fc1, transparent:true, opacity:.85 }));
+  sea.rotation.x = -Math.PI/2; sea.position.set(254, -.6, 0);
+  s.add(sea);
+  bx(57, .3, 6, 0x9a6a35, (198+255)/2, .15, 0, s);                          // pier deck
+  for(const z of [-3.1, 3.1]) bx(57, .8, .25, 0x6d4c2a, (198+255)/2, .55, z, s);
+  for(const q of [{x0:198,x1:300,z0:-300,z1:-8}, {x0:198,x1:300,z0:8,z1:300},
+                  {x0:198,x1:255,z0:-8,z1:-3},   {x0:198,x1:255,z0:3,z1:8},
+                  {x0:275,x1:300,z0:-8,z1:8}]) wld.rects.push(q);
+  // Captain Wave's island is a walkable platform (no collision besides the trainer)
+
   // towns: houses, centers, gym, each with an enterable door
   for(const b of BUILDINGS){
     makeHouse(s, b);
@@ -827,7 +1008,14 @@ function buildOutdoor(){
 
   // forest to the west, and scattered trees everywhere else
   scatter(s, -82, 0, 32, 170, wld);
-  scatter(s, 0, 0, 150, 240, wld);
+  scatter(s, 0, 0, 290, 900, wld);
+  // desert cacti, kept clear of the oasis
+  for(let i=0;i<80;i++){
+    const x = (Math.random()-.5)*540, z = 165 + Math.random()*115;
+    if(Math.abs(x) < 40 && z > 180 && z < 240) continue;
+    makeCactus(s, x, z);
+    wld.circles.push({x, z, r:.7});
+  }
 
   // tall grass tufts (no collision, purely visual)
   for(const z of GRASS_ZONES){
@@ -843,10 +1031,10 @@ function buildOutdoor(){
   }
 
   // mountain ring around the map edge
-  for(let i=0;i<22;i++){
-    const a = i/22*Math.PI*2;
+  for(let i=0;i<28;i++){
+    const a = i/28*Math.PI*2;
     const m = new THREE.Mesh(GEO.mtn, lam(0x5f7d6a));
-    m.position.set(Math.cos(a)*146, 19, Math.sin(a)*146);
+    m.position.set(Math.cos(a)*292, 19, Math.sin(a)*292);
     m.castShadow = true;
     s.add(m);
   }
@@ -856,6 +1044,9 @@ function buildOutdoor(){
   const PICKUPS = [
     {x:6,z:-30,it:'potion'}, {x:-30,z:3,it:'ball'}, {x:-45,z:-3,it:'potion'}, {x:-8,z:-60,it:'superPotion'},
     {x:20,z:-50,it:'ball'}, {x:60,z:-4,it:'potion'}, {x:100,z:-4,it:'superPotion'}, {x:-10,z:-80,it:'ball'},
+    {x:200,z:-4,it:'potion'}, {x:225,z:6,it:'ball'},                       // harbor road and pier
+    {x:30,z:120,it:'superPotion'}, {x:-40,z:170,it:'potion'}, {x:20,z:190,it:'ball'},  // dune desert
+    {x:265,z:-6,it:'superPotion'},                                           // island
   ];
   const PICK_COL = { potion:0xff6b8a, superPotion:0x8e7cff, ball:0xff3b30 };
   for(const pk of PICKUPS){
@@ -880,7 +1071,48 @@ function getInterior(b){
   if(!INTERIORS[b.id]) INTERIORS[b.id] = buildInterior(b);
   return INTERIORS[b.id];
 }
+// the Dark Cave: a big rocky dungeon with crystals, pillars, wild encounters and two trainers
+const DUNGEON_NPCS = [
+  { name:'Guardian Rex', x:-4, z:-6, shirt:0x8d6e63, hat:0x4e342e, trainer:'guardian' },
+  { name:'Champion Vale', x:0, z:-15, shirt:0xffd54f, hat:0xd32f2f, trainer:'vale' },
+];
+function buildDungeon(b){
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(0x0d0c12);
+  s.fog = new THREE.Fog(0x0d0c12, 25, 60);
+  s.add(new THREE.HemisphereLight(0x8890b0, 0x222230, .7));
+  const lamp = new THREE.PointLight(0xffe0a0, 1.2, 40); lamp.position.set(0,8,-4); s.add(lamp);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(46,36), lam(0x4a4a52));
+  floor.rotation.x = -Math.PI/2; floor.position.z = -6; floor.receiveShadow = true; s.add(floor);
+  const I = { scene:s, outdoor:false, rects:[], circles:[], npcs:[], grass:[], doors:[],
+              minX:-21.4, maxX:21.4, minZ:-21.4, maxZ:9.4, heightAt:()=>0, sun:null, name:'DARK CAVE',
+              encounterPool:{ pool:['diglett','magnemite','sandshrew'], lv:[12,16] } };
+  const rock = 0x5c5c66;
+  const wall = (x0,x1,z0,z1) => { bx(x1-x0, 5, z1-z0, rock, (x0+x1)/2, 2.5, (z0+z1)/2, s); I.rects.push({x0,x1,z0,z1}); };
+  wall(-22, 22, -22, -21);     // north
+  wall(-22, -21, -21, 10);     // west
+  wall(21, 22, -21, 10);       // east
+  wall(-22, -3, 9, 10);        // south, with the entrance gap in the middle
+  wall(3, 22, 9, 10);
+  for(const [x,z] of [[-10,-12],[10,-12],[-12,-2],[12,-2],[-6,4],[6,4]]){
+    bx(2, 5, 2, 0x6e6e78, x, 2.5, z, s);
+    I.rects.push({x0:x-1, x1:x+1, z0:z-1, z1:z+1});
+  }
+  for(let i=0;i<16;i++){                       // glowing crystals
+    const x = (Math.random()-.5)*36, z = -18 + Math.random()*24;
+    if(Math.abs(x) < 4 && z > 3) continue;
+    const c = new THREE.Mesh(new THREE.OctahedronGeometry(.5,0),
+      new THREE.MeshBasicMaterial({ color: i%2 ? 0x7ee7ff : 0xc58cff }));
+    c.position.set(x, .6, z);
+    s.add(c);
+  }
+  bx(3, .1, 1.4, 0x9a7a4a, 0, .05, 8.2, s);   // exit mat
+  I.doors.push({ x:0, z:9.0, r:1.1, action:()=>exitBuilding() });
+  for(const d of DUNGEON_NPCS) makeNPC(s, d, d.x, d.z, 0, I);
+  return I;
+}
 function buildInterior(b){
+  if(b.kind === 'dungeon') return buildDungeon(b);
   const s = new THREE.Scene();
   s.background = new THREE.Color(0x2b2633);
   s.add(new THREE.HemisphereLight(0xffffff, 0x887766, 1.1));
@@ -985,10 +1217,16 @@ function grassAt(x,z){
   return null;
 }
 let lastZone = null, zoneT = null, encMeter = 30;
+const TOWNS_NAMES = ['Oakvale Town','Mistport City','Harbor Town','Oasis Town'];
 function zoneName(x,z){
   if(Math.hypot(x-OAK.x, z-OAK.z) < 26) return 'Oakvale Town';
   if(Math.hypot(x-MIST.x, z-MIST.z) < 28) return 'Mistport City';
+  if(Math.hypot(x-HARBOR.x, z-HARBOR.z) < 24) return 'Harbor Town';
+  if(Math.hypot(x, z-212) < 18) return 'Oasis Town';
+  if(x > 248) return 'Open Sea';
   if(x > 22 && x < 56 && Math.abs(z) < 20) return 'Lake Bridge';
+  if(z > 150) return 'Dune Desert';
+  if(z < -165) return 'Dark Mountain';
   if(z < -25) return 'Route 1';
   if(x < -28) return 'Whispering Forest';
   return 'Route 2';
@@ -1002,8 +1240,11 @@ function showZone(name){
 // wild Pokémon for open routes (outside tall grass)
 function routeEncounter(zn){
   if(zn === 'Route 1')          return { pool:['pidgey','rattata','charmander'], lv:[3,6] };
-  if(zn === 'Whispering Forest') return { pool:['bulbasaur','rattata','pikachu'], lv:[4,7] };
-  return { pool:['squirtle','pidgey','pikachu'], lv:[5,8] };   // Route 2, Lake Bridge
+  if(zn === 'Whispering Forest') return { pool:['bulbasaur','rattata','pikachu','oddish'], lv:[4,7] };
+  if(zn === 'Open Sea')          return { pool:['magikarp','squirtle','psyduck'], lv:[7,11] };
+  if(zn === 'Dune Desert')       return { pool:['sandshrew','diglett','rattata'], lv:[8,12] };
+  if(zn === 'Dark Mountain')     return { pool:['magnemite','sandshrew','diglett'], lv:[10,14] };
+  return { pool:['squirtle','pidgey','pikachu','vulpix'], lv:[5,8] };   // Route 2, Lake Bridge
 }
 function wildEncounter(g){
   const id = g.pool[Math.floor(Math.random()*g.pool.length)];
@@ -1079,10 +1320,11 @@ function onInteract(){
 // ================= QUEST =================
 const beaten = new Set();
 function refreshQuest(){
-  const list = [['tim','Bug Catcher Tim'],['jo','Hiker Jo'],['coral','Leader Coral']];
-  $('quest').innerHTML = '<b>QUEST</b><br>Beat the 3 trainers:<br>' +
-    list.map(([id,n]) => (beaten.has(id) ? '✔ ' : '○ ') + n).join('<br>') +
-    '<br>Progress ' + beaten.size + '/3' +
+  const o = currentObjective();
+  $('quest').innerHTML = '<b>STORY</b><br>' +
+    STORY.map(([id,n]) => (beaten.has(id) ? '✔ ' : '○ ') + n).join('<br>') +
+    '<br>Progress ' + beaten.size + '/' + STORY.length +
+    (o ? '<br>Goal: ' + o : '<br>Story complete!') +
     '<br>Bag: Potion x' + bag.potion + ' | Super x' + bag.superPotion + ' | Ball x' + bag.ball;
 }
 function startTrainerBattle(key){
@@ -1173,7 +1415,8 @@ function updateAnims(dt){
 
 // ================= MOVE EFFECTS (by type) =================
 const FX_COL = { tackle:0xffffff, quick:0xffffff, bodyslam:0xc8b898, thundershock:0xffe14d, thunderbolt:0xffe14d,
-  ember:0xff7a1a, firefang:0xff4d1a, bubble:0x9fe3ff, aquajet:0x6ec6ff, vinewhip:0x8ce05a, razorleaf:0x8ce05a };
+  ember:0xff7a1a, firefang:0xff4d1a, bubble:0x9fe3ff, aquajet:0x6ec6ff, vinewhip:0x8ce05a, razorleaf:0x8ce05a,
+  mud:0x8a5a2b, quake:0xc49a5a };
 function fxJit(s){ return new THREE.Vector3((Math.random()-.5)*s, (Math.random()-.5)*s, (Math.random()-.5)*s); }
 function fxRemove(parent, o){
   parent.remove(o);
@@ -1344,6 +1587,39 @@ function fxSlam(parent, to, landed){
   }, 280);
   setTimeout(landed, 280);
 }
+// Mud Slap: clumps of mud fly in and splat on the target
+function fxMud(parent, from, to, landed){
+  for(let i=0;i<7;i++){
+    const blob = new THREE.Mesh(new THREE.SphereGeometry(.22,8,8),
+      new THREE.MeshLambertMaterial({ color:0x8a5a2b }));
+    fxFlyer(parent, blob, from.clone().add(fxJit(.6)), to.clone().add(fxJit(1)), .55, i*60, 1.0, 6);
+  }
+  setTimeout(()=> fxRing(parent, to.clone().setY(0), 0x8a5a2b, 3, .4), 600);
+  setTimeout(landed, 650);
+}
+// Earthquake: the ground cracks in shockwaves and rocks bounce outward
+function fxQuake(parent, to, landed){
+  setTimeout(()=>{
+    const g0 = to.clone().setY(0);
+    fxRing(parent, g0, 0xc49a5a, 8, .6);
+    setTimeout(()=> fxRing(parent, g0, 0xffffff, 5, .45), 150);
+    for(let i=0;i<6;i++){
+      const a = i/6*Math.PI*2;
+      const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      const start = g0.clone().addScaledVector(dir, .6);
+      const rock = new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),
+        new THREE.MeshLambertMaterial({ color:0x8a6a44 }));
+      rock.position.copy(start);
+      parent.add(rock);
+      tween(.7, k=>{
+        rock.position.copy(start).addScaledVector(dir, k*2.5);
+        rock.position.y = .25 + Math.sin(k*Math.PI)*2;
+        rock.rotation.x = k*5; rock.rotation.z = k*3;
+      }, ()=> fxRemove(parent, rock));
+    }
+  }, 280);
+  setTimeout(landed, 280);
+}
 // dispatch: every move plays its own effect
 function playMoveFx(parent, fx, att, def, landed){
   const from = att.position.clone().add(new THREE.Vector3(0,.9,0));
@@ -1359,6 +1635,8 @@ function playMoveFx(parent, fx, att, def, landed){
     case 'razorleaf':    return fxLeaves(parent, from, to, landed);
     case 'quick':        return fxQuick(parent, from, to, landed);
     case 'bodyslam':     return fxSlam(parent, to, landed);
+    case 'mud':          return fxMud(parent, from, to, landed);
+    case 'quake':        return fxQuake(parent, to, landed);
     default:             return landed();     // Tackle: plain contact
   }
 }
@@ -1828,7 +2106,9 @@ function winBattle(){
       const t = battle.trainer;
       say(`${t.name} admits defeat!`, 1500, ()=>{
         t.onBeat();
-        say(`You beat ${t.name}! Got a Super Potion and 2 Poké Balls!`, 1800, endBattle);
+        const msg = t.id === 'vale' ? `You beat the Champion, ${t.name}! You are the new PokéLands champion!`
+          : `You beat ${t.name}! Got a Super Potion and 2 Poké Balls!`;
+        say(msg, 1800, endBattle);
       });
     } else {
       endBattle();
@@ -1966,17 +2246,17 @@ function loop(){
     }
   }
 
-  if(W.outdoor && gameOn){
-    const zn = zoneName(px, pz);
+  if((W.outdoor || W.encounterPool) && gameOn){
+    const zn = W.outdoor ? zoneName(px, pz) : W.name;
     if(zn !== lastZone){ lastZone = zn; showZone(zn); }
-    const g = grassAt(px, pz);
-    const zn2 = zoneName(px, pz);
-    const town = zn2 === 'Oakvale Town' || zn2 === 'Mistport City';
+    const g = W.outdoor ? grassAt(px, pz) : null;
+    const town = TOWNS_NAMES.includes(zn);
     if(moved > 0 && !town && !dialogOpen && !transitioning && !inBattle){
       encMeter -= moved;
       if(encMeter <= 0){
-        encMeter = g ? 22 + Math.random()*30 : 45 + Math.random()*45;
-        wildEncounter(g || routeEncounter(zn2));
+        const cave = W.encounterPool;
+        encMeter = (g || cave) ? 22 + Math.random()*30 : 45 + Math.random()*45;
+        wildEncounter(cave || g || routeEncounter(zn));
       }
     }
   }
