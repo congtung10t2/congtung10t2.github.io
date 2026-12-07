@@ -2,6 +2,7 @@
 <html>
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>PokéLands 3D — Adventure</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,6 +18,13 @@
   <div id="starterPick"></div>
   <p id="pickHint">Pick a starter to continue...</p>
   <button id="startBtn" disabled>START ADVENTURE</button>
+  <div id="controlPick">
+    <span class="cpLabel">CONTROLS</span>
+    <div class="cpBtns">
+      <button class="cpBtn" id="ctrlKeyboard" onclick="pickControl('keyboard')">KEYBOARD</button>
+      <button class="cpBtn" id="ctrlTouch" onclick="pickControl('touch')">TOUCH</button>
+    </div>
+  </div>
   <p class="credit">Fan-made demo. Pokémon and all related names are trademarks of<br>Nintendo / Game Freak. This project is not affiliated with them.</p>
 </div>
 
@@ -32,6 +40,11 @@
 <div id="dlg" class="cbox"><span id="dlgText"></span></div>
 <div id="menuPanel" class="cbox"></div>
 <div id="preBattle"></div>
+<div id="touchStick"><div id="stickKnob"></div></div>
+<div id="touchBtns">
+  <button class="tbtn ghost" id="touchMenuBtn" aria-label="Open menu">V</button>
+  <button class="tbtn" id="touchActionBtn" aria-label="Interact">E</button>
+</div>
 <div id="fade"></div>
 <div id="lbTop" class="lb"></div>
 <div id="lbBot" class="lb"></div>
@@ -85,6 +98,7 @@
 <script src="js/battle.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/prebattle.js"></script>
+<script src="js/touch.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

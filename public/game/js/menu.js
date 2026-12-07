@@ -45,7 +45,8 @@ function renderMenu(){
     <div class="menuGrid">${tab('bag','BAG')}${tab('party','POKÉMON')}</div>
     ${menuMsg ? `<p class="menuMsg">${menuMsg}</p>` : ''}
     <div>${body}</div>
-    <p class="menuHint">Press V or ESC to close</p>`;
+    <button class="mbtn wide" onclick="closeMenu()">◀ CLOSE</button>
+    <p class="menuHint">${chosenControl === 'touch' ? 'Tap CLOSE to exit' : 'Press V or ESC to close'}</p>`;
 }
 window.setMenuTab = t => { menuTab = t; menuUseItem = null; menuMsg = ''; renderMenu(); };
 window.menuPickItem = id => { if(bag[id] > 0){ menuUseItem = id; menuMsg = ''; renderMenu(); } };

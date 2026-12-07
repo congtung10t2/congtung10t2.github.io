@@ -19,6 +19,7 @@ function loop(){
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), .05);
   updateAnims(dt);
+  syncTouchUI();
   const tSec = performance.now()/1000;
 
   if(bScene && bCam){
@@ -47,10 +48,11 @@ function loop(){
     if(keys['s']||keys['arrowdown']) mz+=1;
     if(keys['a']||keys['arrowleft']) mx-=1;
     if(keys['d']||keys['arrowright']) mx+=1;
+    mx += touchMove.x; mz += touchMove.z;
   }
   let moved = 0;
   if(mx||mz){
-    const len = Math.hypot(mx,mz), step = player.speed*dt;
+    const len = Math.hypot(mx,mz), step = player.speed*dt*Math.min(len,1);
     const ux = mx/len*step, uz = mz/len*step;
     const nx = player.pos.x + ux;
     if(free(nx, player.pos.z)){ player.pos.x = nx; moved += Math.abs(ux); }
@@ -124,12 +126,12 @@ function loop(){
   }
 
   const near = (gameOn && !dialogOpen && !menuOpen && !inBattle && !transitioning && !preBattleOpen) ? nearestNPC() : null;
-  if(near){ $('prompt').innerHTML = `Press <b>E</b> to talk to ${near.name}`; $('prompt').style.display = 'block'; }
+  if(near){ $('prompt').innerHTML = `${chosenControl === 'touch' ? 'Tap' : 'Press'} <b>E</b> to talk to ${near.name}`; $('prompt').style.display = 'block'; }
   else if(!dialogOpen && !menuOpen) $('prompt').style.display = 'none';
 
   renderer.render(W.scene, camera);
   frameN++;
-  if(W.outdoor && frameN % 4 === 0) drawMini();
+  if(W.outdoor && chosenControl !== 'touch' && frameN % 4 === 0) drawMini();
 }
 
 // ================= START =================
