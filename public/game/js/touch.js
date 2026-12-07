@@ -2,7 +2,9 @@
 let chosenControl = 'keyboard';
 const touchMove = { x:0, z:0 };
 const STICK_R = 46, STICK_DEAD = 10;
+const TAP_MAX_MS = 260, TAP_MAX_DIST = 20, DOUBLE_TAP_MS = 360, DOUBLE_TAP_DIST = 48;
 let stickPointer = null, stickCx = 0, stickCy = 0, touchUIShown = false;
+let tapT = 0, tapX = 0, tapY = 0, dragMoved = false, lastTapT = 0, lastTapX = 0, lastTapY = 0;
 
 function defaultControl(){
   try{
@@ -21,12 +23,13 @@ function resetStick(){
   stickPointer = null;
   touchMove.x = 0; touchMove.z = 0;
   $('stickKnob').style.transform = 'translate(-50%,-50%)';
+  $('touchStick').classList.remove('on');
 }
 function hideTouchUI(){
   resetStick();
+  lastTapT = 0;
   touchUIShown = false;
-  $('touchStick').classList.remove('on');
-  $('touchBtns').classList.remove('on');
+  $('touchMenuBtn').classList.remove('on');
 }
 function applyControlMode(){
   document.body.classList.toggle('touch-mode', chosenControl === 'touch');
@@ -39,47 +42,64 @@ window.pickControl = function(mode){
   applyControlMode();
 };
 
-// ---- virtual joystick ----
-function stickActive(){
-  return chosenControl === 'touch' && $('touchStick').classList.contains('on');
+// ---- floating joystick: drag anywhere on the world ----
+function canTouchWorld(){
+  return chosenControl === 'touch' && gameOn && !inBattle && !menuOpen &&
+    !preBattleOpen && !transitioning && !introActive && !dialogOpen;
 }
-function moveKnob(e){
+function isWorldTarget(e){
+  return !(e.target.closest && e.target.closest('button, #dlg, #prompt, #title, #zone, #menuPanel, #preBattle'));
+}
+addEventListener('pointerdown', e => {
+  if(chosenControl !== 'touch' || !e.isPrimary) return;
+  if(e.pointerType === 'mouse' && e.button !== 0) return;
+  if(stickPointer !== null || !canTouchWorld() || !isWorldTarget(e)) return;
+  e.preventDefault();
+  stickPointer = e.pointerId;
+  stickCx = e.clientX; stickCy = e.clientY;
+  tapT = performance.now(); tapX = e.clientX; tapY = e.clientY;
+  dragMoved = false;
+  const st = $('touchStick');
+  st.style.left = stickCx + 'px';
+  st.style.top = stickCy + 'px';
+  st.classList.add('on');
+  $('stickKnob').style.transform = 'translate(-50%,-50%)';
+  touchMove.x = 0; touchMove.z = 0;
+});
+addEventListener('pointermove', e => {
+  if(stickPointer !== e.pointerId) return;
+  e.preventDefault();
+  if(Math.hypot(e.clientX - tapX, e.clientY - tapY) > TAP_MAX_DIST){
+    dragMoved = true;
+    lastTapT = 0;
+  }
   let dx = e.clientX - stickCx, dy = e.clientY - stickCy;
   const len = Math.hypot(dx, dy) || 1;
   if(len > STICK_R){ dx = dx/len*STICK_R; dy = dy/len*STICK_R; }
   $('stickKnob').style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
   if(Math.hypot(dx, dy) < STICK_DEAD){ touchMove.x = 0; touchMove.z = 0; }
   else { touchMove.x = dx/STICK_R; touchMove.z = dy/STICK_R; }
-}
-$('touchStick').addEventListener('pointerdown', e => {
-  if(!stickActive()) return;
-  e.preventDefault();
-  stickPointer = e.pointerId;
-  const r = $('touchStick').getBoundingClientRect();
-  stickCx = r.left + r.width/2;
-  stickCy = r.top + r.height/2;
-  try{ $('touchStick').setPointerCapture(e.pointerId); }catch(err){}
-  moveKnob(e);
 });
-$('touchStick').addEventListener('pointermove', e => {
+function endStick(e){
   if(stickPointer !== e.pointerId) return;
-  e.preventDefault();
-  moveKnob(e);
-});
-for(const ev of ['pointerup','pointercancel','lostpointercapture']){
-  $('touchStick').addEventListener(ev, e => {
-    if(stickPointer === null || e.pointerId !== stickPointer) return;
-    resetStick();
-  });
+  const wasTap = !dragMoved && performance.now() - tapT < TAP_MAX_MS;
+  resetStick();
+  if(!wasTap || !canTouchWorld()) return;
+  const now = performance.now();
+  if(now - lastTapT < DOUBLE_TAP_MS && Math.hypot(tapX - lastTapX, tapY - lastTapY) < DOUBLE_TAP_DIST){
+    lastTapT = 0;
+    onInteract();
+  } else {
+    lastTapT = now; lastTapX = tapX; lastTapY = tapY;
+  }
+}
+for(const ev of ['pointerup','pointercancel']){
+  addEventListener(ev, endStick);
 }
 addEventListener('blur', resetStick);
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden) resetStick(); });
 
-// ---- action / menu buttons + tap shortcuts ----
-$('touchActionBtn').addEventListener('click', e => {
-  e.preventDefault();
-  if(chosenControl === 'touch') onInteract();
-});
+// ---- bag button + tap shortcuts ----
 $('touchMenuBtn').addEventListener('click', e => {
   e.preventDefault();
   if(chosenControl !== 'touch') return;
@@ -97,8 +117,7 @@ function syncTouchUI(){
   const on = touchUIActive();
   if(on === touchUIShown) return;
   touchUIShown = on;
-  $('touchStick').classList.toggle('on', on);
-  $('touchBtns').classList.toggle('on', on);
+  $('touchMenuBtn').classList.toggle('on', on);
   if(!on) resetStick();
 }
 

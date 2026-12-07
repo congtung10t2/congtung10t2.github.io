@@ -126,7 +126,9 @@ function loop(){
   }
 
   const near = (gameOn && !dialogOpen && !menuOpen && !inBattle && !transitioning && !preBattleOpen) ? nearestNPC() : null;
-  if(near){ $('prompt').innerHTML = `${chosenControl === 'touch' ? 'Tap' : 'Press'} <b>E</b> to talk to ${near.name}`; $('prompt').style.display = 'block'; }
+  if(near){ $('prompt').innerHTML = chosenControl === 'touch'
+    ? `Double-tap to talk to ${near.name}`
+    : `Press <b>E</b> to talk to ${near.name}`; $('prompt').style.display = 'block'; }
   else if(!dialogOpen && !menuOpen) $('prompt').style.display = 'none';
 
   renderer.render(W.scene, camera);

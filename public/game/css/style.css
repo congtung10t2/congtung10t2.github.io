@@ -227,39 +227,38 @@
 
   /* ===== touch controls ===== */
   #touchStick{
-    position:absolute; left:18px; bottom:18px; width:124px; height:124px; border-radius:50%;
-    z-index:14; border:4px solid rgba(248,248,240,.55);
+    position:absolute; width:124px; height:124px; margin:-62px 0 0 -62px; border-radius:50%;
+    z-index:13; border:4px solid rgba(248,248,240,.55);
     background:radial-gradient(circle at 50% 40%, rgba(255,255,255,.18), rgba(10,20,44,.35));
     box-shadow:0 6px 18px rgba(0,0,0,.35), inset 0 0 22px rgba(255,255,255,.08);
-    opacity:0; pointer-events:none; transition:opacity .25s;
-    touch-action:none; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent;
-    left:calc(18px + env(safe-area-inset-left, 0px));
-    bottom:calc(18px + env(safe-area-inset-bottom, 0px));
+    opacity:0; pointer-events:none; transition:opacity .15s;
+    user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent;
   }
-  #touchStick.on{ opacity:1; pointer-events:auto; }
+  #touchStick.on{ opacity:1; }
   #stickKnob{
     position:absolute; left:50%; top:50%; width:54px; height:54px; border-radius:50%;
     transform:translate(-50%,-50%);
     background:linear-gradient(#fffbe8,#f2d98c); border:4px solid #222;
     box-shadow:0 3px 0 rgba(0,0,0,.35); pointer-events:none;
   }
-  #touchBtns{
-    position:absolute; z-index:14; display:flex; flex-direction:column; align-items:center; gap:12px;
-    right:calc(20px + env(safe-area-inset-right, 0px));
-    bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+  #touchMenuBtn{
+    position:absolute; top:calc(10px + env(safe-area-inset-top, 0px)); left:50%; transform:translateX(-50%);
+    z-index:14; width:48px; height:48px; padding:0; border-radius:50%; color:#222;
+    display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(#fdfdf5,#dcdcd0); border:4px solid #222;
+    box-shadow:0 4px 0 rgba(0,0,0,.35); cursor:pointer;
     opacity:0; pointer-events:none; transition:opacity .25s;
-    touch-action:none; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation; -webkit-tap-highlight-color:transparent;
   }
-  #touchBtns.on{ opacity:1; pointer-events:auto; }
-  .tbtn{
-    font-family:inherit; width:76px; height:76px; border-radius:50%;
-    background:linear-gradient(#ffe066,#f8d030); color:#222; border:4px solid #222;
-    font-size:24px; cursor:pointer; box-shadow:0 5px 0 rgba(0,0,0,.4);
-    touch-action:none; -webkit-tap-highlight-color:transparent;
-  }
-  .tbtn:active{ transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.4); }
-  .tbtn.ghost{ width:58px; height:58px; font-size:14px; background:linear-gradient(#fdfdf5,#dcdcd0); }
+  #touchMenuBtn.on{ opacity:1; pointer-events:auto; }
+  #touchMenuBtn:active{ transform:translateX(-50%) translateY(2px); box-shadow:none; }
+  #touchMenuBtn svg{ width:24px; height:24px; display:block; }
   body.touch-mode #controls, body.touch-mode #mini{ display:none !important; }
+  body.touch-mode #zone{ top:calc(66px + env(safe-area-inset-top, 0px)); }
+  body.touch-mode canvas{ touch-action:none; }
+  body.touch-mode #hud, body.touch-mode #quest{
+    touch-action:none; user-select:none; -webkit-user-select:none;
+  }
   #prompt{ cursor:pointer; }
   #dlg{ bottom:calc(14px + env(safe-area-inset-bottom, 0px)); }
   body.touch-mode #dlg{ cursor:pointer; }
@@ -288,9 +287,9 @@
     #dlg{ font-size:10px; bottom:10px; min-height:88px; }
   }
   @media (max-height:520px){
-    #touchStick{ width:100px; height:100px; }
-    .tbtn{ width:62px; height:62px; font-size:20px; }
-    .tbtn.ghost{ width:48px; height:48px; font-size:12px; }
+    #touchStick{ width:100px; height:100px; margin:-50px 0 0 -50px; }
+    #stickKnob{ width:46px; height:46px; }
+    #touchMenuBtn{ width:44px; height:44px; }
     #title{ justify-content:flex-start; padding-top:18px; padding-bottom:24px; }
     #title h1{ font-size:26px; }
     #title .sub{ margin-bottom:12px; }
