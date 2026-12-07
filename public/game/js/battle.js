@@ -58,7 +58,7 @@ function setOverworldUI(on){
 }
 
 // ================= BATTLE FLOW =================
-function startBattle(enemy, trainer){
+function beginBattle(enemy, trainer){
   if(inBattle || !team.length) return;
   inBattle = true; lock = true;
   battle = { enemy, trainer: trainer || null, queue: trainer ? trainer.team.slice(1) : [] };

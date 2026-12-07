@@ -58,7 +58,7 @@ function talkTo(n){
 }
 function onInteract(){
   if(dialogOpen){ advanceDialog(); return; }
-  if(!gameOn || inBattle || transitioning) return;
+  if(!gameOn || inBattle || preBattleOpen || transitioning) return;
   const n = nearestNPC();
   if(n) talkTo(n);
 }

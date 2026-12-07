@@ -2,7 +2,7 @@
 let menuOpen = false, menuTab = 'bag', menuUseItem = null, menuMsg = '';
 function toggleMenu(){
   if(menuOpen) return closeMenu();
-  if(!gameOn || inBattle || transitioning || dialogOpen || introActive) return;
+  if(!gameOn || inBattle || preBattleOpen || transitioning || dialogOpen || introActive) return;
   menuOpen = true; menuTab = 'bag'; menuUseItem = null; menuMsg = '';
   for(const k in keys) keys[k] = false;
   $('menuPanel').style.display = 'block';

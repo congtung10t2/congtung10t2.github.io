@@ -42,7 +42,7 @@ function loop(){
 
   // ---------- OVERWORLD ----------
   let mx=0, mz=0;
-  if(gameOn && !dialogOpen && !menuOpen && !transitioning && !introActive){
+  if(gameOn && !dialogOpen && !menuOpen && !transitioning && !introActive && !preBattleOpen){
     if(keys['w']||keys['arrowup']) mz-=1;
     if(keys['s']||keys['arrowdown']) mz+=1;
     if(keys['a']||keys['arrowleft']) mx-=1;
@@ -90,7 +90,7 @@ function loop(){
     W.sun.target.position.set(px, 0, pz);
   }
 
-  if(gameOn && !dialogOpen && !menuOpen && !transitioning){
+  if(gameOn && !dialogOpen && !menuOpen && !transitioning && !preBattleOpen){
     for(const door of W.doors){
       if(Math.hypot(px-door.x, pz-door.z) < door.r){ door.action(); break; }
     }
@@ -101,7 +101,7 @@ function loop(){
     if(zn !== lastZone){ lastZone = zn; showZone(zn); }
     const g = W.outdoor ? grassAt(px, pz) : null;
     const town = TOWNS_NAMES.includes(zn);
-    if(moved > 0 && !town && !dialogOpen && !menuOpen && !transitioning && !inBattle){
+    if(moved > 0 && !town && !dialogOpen && !menuOpen && !transitioning && !inBattle && !preBattleOpen){
       encMeter -= moved;
       if(encMeter <= 0){
         const cave = W.encounterPool;
@@ -114,7 +114,7 @@ function loop(){
   for(const pk of (W.pickups || [])){
     if(pk.taken) continue;
     pk.mesh.rotation.y += dt*2.5;
-    if(gameOn && !dialogOpen && !menuOpen && !transitioning && Math.hypot(px-pk.x, pz-pk.z) < 1.2){
+    if(gameOn && !dialogOpen && !menuOpen && !transitioning && !preBattleOpen && Math.hypot(px-pk.x, pz-pk.z) < 1.2){
       pk.taken = true;
       W.scene.remove(pk.mesh);
       bag[pk.it]++;
@@ -123,7 +123,7 @@ function loop(){
     }
   }
 
-  const near = (gameOn && !dialogOpen && !menuOpen && !inBattle && !transitioning) ? nearestNPC() : null;
+  const near = (gameOn && !dialogOpen && !menuOpen && !inBattle && !transitioning && !preBattleOpen) ? nearestNPC() : null;
   if(near){ $('prompt').innerHTML = `Press <b>E</b> to talk to ${near.name}`; $('prompt').style.display = 'block'; }
   else if(!dialogOpen && !menuOpen) $('prompt').style.display = 'none';
 

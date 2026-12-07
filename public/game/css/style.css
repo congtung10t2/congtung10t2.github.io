@@ -158,3 +158,57 @@
     #menuBox{ width:100%; }
     #playerBox{ bottom:auto; top:120px; }
   }
+
+  /* ===== pre-battle Pokémon select ===== */
+  #preBattle{
+    position:absolute; inset:0; z-index:26; display:none;
+    align-items:center; justify-content:center; padding:24px; overflow-y:auto;
+    background:
+      radial-gradient(ellipse at 50% 18%, rgba(38,78,150,.92), rgba(5,9,24,.97) 72%),
+      repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 2px, transparent 2px 12px);
+    color:#fff; text-align:center;
+  }
+  #preBattle.show{ display:flex; }
+  .pbWrap{ width:min(920px,96vw); }
+  #preBattle.show .pbWrap{ animation:pbIn .4s cubic-bezier(.2,.9,.3,1.25); }
+  @keyframes pbIn{ from{ opacity:0; transform:translateY(18px) scale(.94); } }
+  .pbTitle{
+    font-size:22px; color:#f8d030; letter-spacing:3px;
+    text-shadow:3px 3px 0 #14306e,-2px 2px 0 #14306e,2px -2px 0 #14306e;
+  }
+  .pbOpp{ display:flex; align-items:center; justify-content:center; gap:16px; margin-top:18px; }
+  .pbEnemyPic{
+    width:88px; height:88px; flex:none; border:3px solid #f8d030; border-radius:12px;
+    background:radial-gradient(circle at 50% 35%, #3c6fb8, #16264a 75%);
+    box-shadow:0 0 24px rgba(248,208,48,.35);
+    image-rendering:pixelated;
+  }
+  .pbOppText{ text-align:left; }
+  .pbLead{ font-size:11px; color:#cfe3ff; line-height:1.9; }
+  .pbEnemyName{ font-size:13px; margin-top:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .pbEnemyName .blv{ color:#cfe3ff; }
+  .pbList{ display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin-top:24px; }
+  .pbCard{
+    font-family:inherit; display:flex; align-items:center; gap:10px; width:272px;
+    padding:10px 12px; text-align:left; color:#222; cursor:pointer;
+    background:#f8f8f0; border:4px solid #222; border-radius:12px;
+    box-shadow:0 4px 0 rgba(0,0,0,.45);
+    transition:transform .15s, border-color .15s, box-shadow .15s;
+  }
+  .pbCard:hover:not(:disabled){ transform:translateY(-5px); border-color:#f8d030;
+    box-shadow:0 9px 0 rgba(0,0,0,.35),0 0 0 4px rgba(248,208,48,.3); }
+  .pbCard:active:not(:disabled){ transform:translateY(1px); box-shadow:0 2px 0 rgba(0,0,0,.4); }
+  .pbCard:disabled{ opacity:.42; filter:grayscale(.85); cursor:default; }
+  .pbCard.lead{ border-color:#f8d030; box-shadow:0 0 0 3px rgba(248,208,48,.5),0 4px 0 rgba(0,0,0,.45); }
+  .pbCard img{ width:66px; height:66px; flex:none; image-rendering:pixelated; }
+  .pbInfo{ flex:1; min-width:0; }
+  .pbName{ display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:10px; margin-bottom:5px; }
+  .pbName b{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pbName span{ font-size:8px; color:#555; flex:none; }
+  .pbInfo .typeBadge{ font-size:7px; padding:2px 6px; }
+  .pbHp{ font-size:8px; color:#555; margin-top:5px; }
+  .pbHint{ margin-top:20px; font-size:9px; color:#8fb4e8; animation:pulse 1.4s infinite; }
+  @media (max-width:620px){
+    .pbCard{ width:100%; }
+    .pbTitle{ font-size:16px; letter-spacing:2px; }
+  }
