@@ -259,6 +259,7 @@
     touch-action:manipulation; -webkit-tap-highlight-color:transparent;
   }
   #touchMenuBtn.on{ opacity:1; pointer-events:auto; }
+  body.touch-mode #touchMenuBtn:not(.on){ display:flex !important; }
   #touchMenuBtn:active{ transform:translateX(-50%) translateY(2px); box-shadow:none; }
   #touchMenuBtn svg{ width:24px; height:24px; display:block; }
   body.touch-mode #controls, body.touch-mode #mini{ display:none !important; }
