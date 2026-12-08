@@ -16,32 +16,40 @@ function scheduleSave(delay){
 function serializeMon(m){
   return {
     id: m.sp.id, name: m.name, type: m.type, level: m.level,
-    maxHp: m.maxHp, hp: m.hp,
-    moves: m.moves.map(v => ({ n:v.n, p:v.p, pp:v.pp, ppMax:v.ppMax, fx:v.fx }))
+    maxHp: m.maxHp, hp: m.hp, xp: m.xp||0,
+    status: m.status||null, sleepTurns: m.sleepTurns||0, speed: m.speed||10,
+    moves: m.moves.map(v => ({ n:v.n, p:v.p, pp:v.pp, ppMax:v.ppMax, fx:v.fx, acc:v.acc==null?100:v.acc, status:v.status||null }))
   };
 }
 function deserializeMon(d){
   const sp = speciesById(d.id);
   if(!sp) return null;
-  return {
+  const m = {
     sp, name: d.name || sp.name, type: d.type || sp.type,
-    level: d.level|0, maxHp: d.maxHp|0, hp: d.hp|0,
-    moves: (d.moves||[]).map(v => ({ n:v.n, p:v.p|0, pp:v.pp|0, ppMax:(v.ppMax|0)|| (v.pp|0), fx:v.fx }))
+    level: d.level|0, maxHp: d.maxHp|0, hp: d.hp|0, xp: d.xp|0,
+    status: d.status||null, sleepTurns: d.sleepTurns|0, speed: d.speed|| (8+(d.level|0)),
+    moves: (d.moves||[]).map(v => ({ n:v.n, p:v.p|0, pp:v.pp|0, ppMax:(v.ppMax|0)|| (v.pp|0), fx:v.fx, acc:v.acc==null?100:v.acc, status:v.status||null }))
   };
+  return ensureMonFields(m);
 }
 function saveGame(){
   if(!gameOn || inBattle || preBattleOpen) return;
   try{
     const data = {
-      v: 1,
+      v: 2,
       starter: chosenStarter ? chosenStarter.id : null,
       team: team.map(serializeMon),
       activeIdx,
-      bag: { potion: bag.potion|0, superPotion: bag.superPotion|0, ball: bag.ball|0 },
+      bag: { ...bag },
       beaten: Array.from(beaten),
       world: { id: (curBuilding && W && !W.outdoor) ? curBuilding.id : 'outdoor' },
       player: { x: player.pos.x, z: player.pos.z, dir: player.dir || 0 },
-      pickups: (OUT && OUT.pickups ? OUT.pickups.map(p => !!p.taken) : [])
+      pickups: (OUT && OUT.pickups ? OUT.pickups.map(p => !!p.taken) : []),
+      gs: {
+        money:GS.money, difficulty:GS.difficulty, randomizer:GS.randomizer, dayNight:GS.dayNight,
+        achievements:GS.achievements, dexSeen:GS.dexSeen, dexCaught:GS.dexCaught, badges:GS.badges,
+        flags:GS.flags, sideQuests:GS.sideQuests, clockMin:GS.clockMin
+      }
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
   }catch(e){}
@@ -51,7 +59,7 @@ function loadGame(){
     const raw = localStorage.getItem(SAVE_KEY);
     if(!raw) return null;
     const d = JSON.parse(raw);
-    if(!d || d.v !== 1 || !Array.isArray(d.team) || !d.team.length) return null;
+    if(!d || !Array.isArray(d.team) || !d.team.length) return null;
     return d;
   }catch(e){ return null; }
 }
@@ -64,11 +72,33 @@ function applySave(d){
     const alt = team.findIndex(m => m.hp > 0);
     if(alt >= 0) activeIdx = alt;
   }
-  bag.potion = Math.max(0, (d.bag && d.bag.potion)|0);
-  bag.superPotion = Math.max(0, (d.bag && d.bag.superPotion)|0);
-  bag.ball = Math.max(0, (d.bag && d.bag.ball)|0);
+  const db = d.bag || {};
+  bag.potion = Math.max(0, db.potion|0);
+  bag.superPotion = Math.max(0, db.superPotion|0);
+  bag.ball = Math.max(0, db.ball|0);
+  bag.antidote = Math.max(0, db.antidote|0);
+  bag.awaken = Math.max(0, db.awaken|0);
+  bag.paralyzeHeal = Math.max(0, db.paralyzeHeal|0);
+
   beaten.clear();
   (d.beaten || []).forEach(id => { if(typeof id === 'string') beaten.add(id); });
+
+  // systems
+  const gs = d.gs || {};
+  GS.money = typeof gs.money==='number' ? gs.money : 300;
+  GS.difficulty = gs.difficulty || 'normal';
+  GS.randomizer = !!gs.randomizer;
+  GS.dayNight = gs.dayNight !== false;
+  GS.achievements = gs.achievements || {};
+  GS.dexSeen = gs.dexSeen || {};
+  GS.dexCaught = gs.dexCaught || {};
+  GS.badges = gs.badges || {};
+  GS.flags = gs.flags || {};
+  GS.sideQuests = gs.sideQuests || {};
+  GS.clockMin = typeof gs.clockMin==='number' ? gs.clockMin : 8*60;
+
+  // ensure dex has current team
+  team.forEach(m=>{ GS.dexSeen[m.sp.id]=true; GS.dexCaught[m.sp.id]=true; });
 
   // restore pickups
   if(OUT && OUT.pickups && Array.isArray(d.pickups)){
@@ -95,17 +125,24 @@ function applySave(d){
   refreshQuest();
   return true;
 }
-function startNewGame(){
-  clearSave();
-  // reset mutable world state
+function resetRuntimeState(){
   beaten.clear();
-  bag.potion = 5; bag.superPotion = 2; bag.ball = 8;
+  bag.potion = 5; bag.superPotion = 2; bag.ball = 8; bag.antidote=1; bag.awaken=1; bag.paralyzeHeal=1;
+  GS.money = 300; GS.difficulty = GS.difficulty || 'normal'; GS.randomizer = !!GS.randomizer; GS.dayNight = true;
+  GS.achievements={}; GS.dexSeen={}; GS.dexCaught={}; GS.badges={}; GS.flags={}; GS.sideQuests={}; GS.clockMin=8*60;
   if(OUT && OUT.pickups){
     OUT.pickups.forEach(p => { p.taken = false; if(p.mesh && !p.mesh.parent) OUT.scene.add(p.mesh); });
   }
   ALL_NPCS.forEach(n => { if(n.trainer && n.marker) n.marker.visible = true; n.lastHeal = 0; });
-  team = [ mkMon(chosenStarter, 5) ];
+}
+function startNewGame(){
+  clearSave();
+  const keepDiff = GS.difficulty, keepRand = GS.randomizer, keepDay = GS.dayNight;
+  resetRuntimeState();
+  GS.difficulty = keepDiff; GS.randomizer = keepRand; GS.dayNight = keepDay;
+  team = [ ensureMonFields(mkMon(chosenStarter, 5)) ];
   activeIdx = 0;
+  GS.dexSeen[chosenStarter.id]=true; GS.dexCaught[chosenStarter.id]=true;
   gameOn = true;
   gotoWorld(OUT, 0, 6);
   renderTeam();

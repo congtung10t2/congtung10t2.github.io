@@ -61,6 +61,10 @@ function setOverworldUI(on){
 function beginBattle(enemy, trainer){
   if(inBattle || !team.length) return;
   inBattle = true; lock = true;
+  ensureMonFields(enemy);
+  if(trainer) trainer.team.forEach(ensureMonFields);
+  team.forEach(ensureMonFields);
+  if(typeof markSeen==='function') markSeen(enemy.sp.id);
   battle = { enemy, trainer: trainer || null, queue: trainer ? trainer.team.slice(1) : [] };
 
   const B = buildBattleScene();
@@ -142,29 +146,38 @@ function showBag(){
   if(lock || !battle || !bScene) return;
   const btn = (id, desc, disabled) =>
     `<button class="mbtn" ${disabled?'disabled':''} onclick="useItem('${id}')">
-       ${ITEMS[id].name} x${bag[id]}<small>${desc}</small>
+       ${ITEMS[id].name} x${bag[id]||0}<small>${desc}</small>
      </button>`;
   const catchDesc = battle.trainer ? "Can't catch a Trainer's Pokémon" : 'Catch the wild Pokémon';
   $('mainMenu').style.display = 'none';
   $('bagMenu').style.display = 'grid';
   $('bagMenu').innerHTML =
-    btn('potion', 'Heals 60 HP', bag.potion <= 0) +
-    btn('superPotion', 'Heals 140 HP', bag.superPotion <= 0) +
-    btn('ball', catchDesc, bag.ball <= 0 || battle.trainer) +
+    btn('potion', 'Heals 60 HP', (bag.potion||0) <= 0) +
+    btn('superPotion', 'Heals 140 HP', (bag.superPotion||0) <= 0) +
+    btn('ball', catchDesc, (bag.ball||0) <= 0 || !!battle.trainer) +
+    btn('antidote','Cures poison',(bag.antidote||0)<=0) +
+    btn('awaken','Wakes sleep',(bag.awaken||0)<=0) +
+    btn('paralyzeHeal','Cures paralysis',(bag.paralyzeHeal||0)<=0) +
     `<button class="mbtn wide" onclick="backToMenu()">◀ BACK</button>`;
 }
 window.useItem = function(id){
   if(lock || !battle || !bScene) return;
-  if(bag[id] <= 0) return;
+  if((bag[id]||0) <= 0) return;
   if(id === 'ball') return throwBall();
-  const p = team[activeIdx];
+  const p = team[activeIdx]; ensureMonFields(p);
   lock = true; updateButtons(); backToMenu();
+  const item = ITEMS[id];
+  if(item.cure){
+    if(p.status !== item.cure) return say(`${p.name} doesn't need that.`, 1000, promptPlayer);
+    p.status=null; p.sleepTurns=0; bag[id]--; refreshBattleUI(); renderTeam(); refreshQuest();
+    return say(`${p.name} was cured!`, 1000, ()=> setTimeout(enemyTurn, 400));
+  }
   if(p.hp >= p.maxHp){
     return say(`${p.name} is already at full HP!`, 1000, promptPlayer);
   }
   bag[id]--;
   const before = p.hp;
-  p.hp = Math.min(p.maxHp, p.hp + ITEMS[id].heal);
+  p.hp = Math.min(p.maxHp, p.hp + item.heal);
   refreshBattleUI(); renderTeam(); refreshQuest();
   say(`${p.name} recovered ${p.hp - before} HP!`, 1100, ()=> setTimeout(enemyTurn, 400));
 };
@@ -278,37 +291,106 @@ function faintAnim(mesh, cb){
   }, cb);
 }
 
+function statusName(s){ return s==='poison'?'poisoned':s==='burn'?'burned':s==='paralyze'?'paralyzed':s==='sleep'?'asleep':''; }
+function canAct(mon){
+  ensureMonFields(mon);
+  if(mon.status==='sleep'){
+    mon.sleepTurns = (mon.sleepTurns||1) - 1;
+    if(mon.sleepTurns > 0){ return {ok:false, msg:`${mon.name} is fast asleep!`}; }
+    mon.status=null; return {ok:true, wake:`${mon.name} woke up!`};
+  }
+  if(mon.status==='paralyze' && Math.random()<.25){ return {ok:false, msg:`${mon.name} is paralyzed! It can't move!`}; }
+  return {ok:true};
+}
+function applyStatus(target, mv, who){
+  const st = mv && mv.status;
+  if(!st || !target || target.hp<=0) return null;
+  if(target.status) return null;
+  if(Math.random() > (st.chance==null?1:st.chance)) return null;
+  target.status = st.kind;
+  if(st.kind==='sleep') target.sleepTurns = 2 + Math.floor(Math.random()*2);
+  return `${who} is ${statusName(st.kind)}!`;
+}
+function endTurnStatus(mon, label){
+  if(!mon || mon.hp<=0 || !mon.status) return null;
+  if(mon.status==='poison' || mon.status==='burn'){
+    const dmg = Math.max(1, Math.floor(mon.maxHp/10));
+    mon.hp -= dmg;
+    return `${label} is hurt by ${statusName(mon.status)}! (-${dmg})`;
+  }
+  return null;
+}
+function calcDamage(attacker, defender, mv){
+  const power = mv.p || 0;
+  if(power <= 0) return { dmg:0, m:1, crit:false, miss:false };
+  const acc = mv.acc == null ? 100 : mv.acc;
+  if(Math.random()*100 > acc) return { dmg:0, m:1, crit:false, miss:true };
+  const m = eff(mv.fx === 'tackle' ? 'normal' : attacker.type, defender.type);
+  const crit = Math.random() < 0.08;
+  let dmg = Math.floor(power * (1+.08*attacker.level) * m * DMG_SCALE * (.85+Math.random()*.3));
+  if(crit) dmg = Math.floor(dmg*1.5);
+  // difficulty scaling
+  const D = (typeof diff==='function') ? diff() : {dmgTaken:1,dmgDealt:1};
+  const playerAttacking = attacker === team[activeIdx];
+  if(playerAttacking) dmg = Math.floor(dmg * D.dmgDealt);
+  else dmg = Math.floor(dmg * D.dmgTaken);
+  return { dmg:Math.max(1,dmg), m, crit, miss:false };
+}
+
+function useMoveCommon(attacker, defender, mv, isPlayer, done){
+  const who = isPlayer ? attacker.name : (battle.trainer ? attacker.name : `Wild ${attacker.name}`);
+  const targetName = isPlayer ? defender.name : attacker.name;
+  say(`${who} used ${mv.n}!`, 900, ()=>{
+    const res = calcDamage(attacker, defender, mv);
+    if(res.miss){
+      return say(`${who}'s attack missed!`, 1000, done);
+    }
+    if(res.dmg <= 0){
+      // status-only move
+      const msg = applyStatus(defender, mv, isPlayer?defender.name:(battle.trainer?defender.name:`Wild ${defender.name}`));
+      refreshBattleUI();
+      return say(msg || 'But it failed!', 1100, done);
+    }
+    const doHit = ()=>{
+      attackAnim(isPlayer?bMon.p:bMon.e, isPlayer?bMon.e:bMon.p, mv.fx, ()=>{
+        defender.hp -= res.dmg;
+        refreshBattleUI();
+        const msgs = [];
+        if(res.crit) msgs.push('A critical hit!');
+        if(res.m>1) msgs.push("It's super effective!");
+        else if(res.m<1) msgs.push("It's not very effective...");
+        const stMsg = applyStatus(defender, mv, isPlayer?defender.name:(battle.trainer?defender.name:`Wild ${defender.name}`));
+        if(stMsg) msgs.push(stMsg);
+        const runMsgs = (i)=>{
+          if(i>=msgs.length) return done();
+          say(msgs[i], 1000, ()=> runMsgs(i+1));
+        };
+        setTimeout(()=> runMsgs(0), 250);
+      });
+    };
+    doHit();
+  });
+}
+
 // ---- player turn ----
 window.useMove = function(i){
   if(lock || !battle || !bScene) return;
   const p = team[activeIdx], e = battle.enemy;
+  ensureMonFields(p); ensureMonFields(e);
   const pm = p.moves[i];
   if(!pm || pm.pp <= 0) return;
   lock = true; updateButtons(); backToMenu();
   pm.pp--;
 
-  const m = eff(p.type, e.type);
-  const dmg = Math.floor(pm.p * (1+.08*p.level) * m * DMG_SCALE * (.85+Math.random()*.3));
-  const extra = m>1 ? " It's super effective!" : m<1 ? " It's not very effective..." : "";
-
-  say(`${p.name} used ${pm.n}!`, 900, ()=>{
-    attackAnim(bMon.p, bMon.e, pm.fx, ()=>{
-      e.hp -= dmg;
-      refreshBattleUI();
-      setTimeout(()=>{
-        if(extra) say(extra, 1100, afterPlayer);
-        else afterPlayer();
-      }, 350);
-    });
-  });
-
-  function afterPlayer(){
-    if(e.hp <= 0){
-      faintAnim(bMon.e, ()=> setTimeout(winBattle, 800));
-      return;
-    }
-    setTimeout(enemyTurn, 600);
+  const ca = canAct(p);
+  if(ca.wake){ log(ca.wake); }
+  if(!ca.ok){
+    return say(ca.msg, 1000, ()=> afterPlayerAction());
   }
+
+  // speed check: if enemy faster and hasn't acted this turn, enemy goes first? simplified: player chose move; compare speeds for order only on free turns.
+  // We'll use simple order: faster goes first when both act; here player already committed, so just execute player then enemy.
+  useMoveCommon(p, e, pm, true, ()=> afterPlayerAction());
 };
 
 // ---- switching (costs a turn) ----
@@ -345,29 +427,54 @@ window.switchTo = function(i){
   });
 };
 
+function afterPlayerAction(){
+  const e = battle.enemy, p = team[activeIdx];
+  if(e.hp <= 0){ faintAnim(bMon.e, ()=> setTimeout(winBattle, 800)); return; }
+  // end-turn status on enemy
+  const es = endTurnStatus(e, e.name);
+  if(es){
+    refreshBattleUI();
+    return say(es, 1000, ()=>{
+      if(e.hp <= 0){ faintAnim(bMon.e, ()=> setTimeout(winBattle, 800)); return; }
+      setTimeout(enemyTurn, 400);
+    });
+  }
+  setTimeout(enemyTurn, 500);
+}
+
 // ---- enemy turn ----
 function enemyTurn(){
   const p = team[activeIdx], e = battle.enemy;
-  const ei = Math.floor(Math.random()*e.moves.length);
-  const em = e.moves[ei];
-  const m = eff(e.type, p.type);
-  const dmg = Math.floor(em.p * (1+.08*e.level) * m * DMG_SCALE * (.85+Math.random()*.3));
-  const who = battle.trainer ? e.name : `Wild ${e.name}`;
+  ensureMonFields(p); ensureMonFields(e);
+  const ca = canAct(e);
+  if(!ca.ok){
+    return say(ca.msg, 1000, ()=> afterEnemyAction());
+  }
+  // choose move (prefer damaging, sometimes status)
+  const usable = e.moves.filter(m=>m.pp>0);
+  const pool = usable.length ? usable : [e.moves[0]];
+  const em = pool[Math.floor(Math.random()*pool.length)];
+  em.pp = Math.max(0, (em.pp||0)-1);
+  useMoveCommon(e, p, em, false, ()=> afterEnemyAction());
+}
 
-  say(`${who} used ${em.n}!`, 900, ()=>{
-    attackAnim(bMon.e, bMon.p, em.fx, ()=>{
-      p.hp -= dmg;
-      refreshBattleUI();
-      setTimeout(()=>{
-        if(p.hp <= 0){
-          if(typeof scheduleSave==='function') scheduleSave(0);
-          faintAnim(bMon.p, ()=> setTimeout(loseBattle, 800));
-        } else {
-          promptPlayer();
-        }
-      }, 400);
+function afterEnemyAction(){
+  const p = team[activeIdx], e = battle.enemy;
+  refreshBattleUI();
+  if(p.hp <= 0){
+    if(typeof scheduleSave==='function') scheduleSave(0);
+    faintAnim(bMon.p, ()=> setTimeout(loseBattle, 800));
+    return;
+  }
+  const ps = endTurnStatus(p, p.name);
+  if(ps){
+    refreshBattleUI();
+    return say(ps, 1000, ()=>{
+      if(p.hp <= 0){ if(typeof scheduleSave==='function') scheduleSave(0); faintAnim(bMon.p, ()=> setTimeout(loseBattle, 800)); return; }
+      promptPlayer();
     });
-  });
+  }
+  promptPlayer();
 }
 
 // ---- ball (wild only) ----
@@ -380,7 +487,9 @@ function throwBall(){
   if(bag.ball <= 0) return say('You have no Poké Balls left!', 1000, promptPlayer);
   bag.ball--; refreshQuest();
   const e = battle.enemy;
-  const rate = .95 - .65 * (e.hp/e.maxHp);
+  const hpRate = Math.max(0, Math.min(1, e.hp/e.maxHp));
+  const statusBonus = e.status ? 0.15 : 0;
+  const rate = Math.min(.95, .25 + (1-hpRate)*0.55 + statusBonus);
 
   say('You threw a Poké Ball!', 700, ()=>{
     const ball = makeBall();
@@ -407,13 +516,18 @@ function throwBall(){
             if(owned){
               // already on the team: no duplicate, the caught Pokémon becomes a Rare Candy for the owned one
               levelUp(owned);
+              if(typeof markCaught==='function') markCaught(e.sp.id);
               say(`Gotcha! ${e.name} is already yours, so ${owned.name} ate a Rare Candy!`, 1400, ()=>{
                 say(`${owned.name} grew to Lv${owned.level}!`, 1300, ()=>{ renderTeam(); if(typeof scheduleSave==='function') scheduleSave(0); endBattle(); });
               });
             } else {
               say(`Gotcha! ${e.name} was caught!`, 1400, ()=>{
-                if(team.length < 6) team.push({...e});
-                renderTeam(); if(typeof scheduleSave==='function') scheduleSave(0); endBattle();
+                if(typeof markCaught==='function') markCaught(e.sp.id);
+                const caught = {...e, hp:e.maxHp, status:null, sleepTurns:0};
+                ensureMonFields(caught);
+                if(team.length < 6) team.push(caught);
+                else { GS.flags.box = GS.flags.box || []; GS.flags.box.push({id:caught.sp.id,name:caught.name,type:caught.type,level:caught.level,maxHp:caught.maxHp,hp:caught.hp,xp:caught.xp||0,status:null,sleepTurns:0,speed:caught.speed||10,moves:caught.moves}); showZone('Sent to storage box'); }
+                renderTeam(); refreshQuest(); if(typeof scheduleSave==='function') scheduleSave(0); endBattle();
               });
             }
           } else {
@@ -438,7 +552,9 @@ $('runBtn').onclick = () => {
   if(lock || !battle) return;
   lock = true; updateButtons(); backToMenu();
   if(battle.trainer) return say("No running from a Trainer battle!", 1000, promptPlayer);
-  if(Math.random() < .75){
+  const p = team[activeIdx], e = battle.enemy;
+  const chance = Math.min(.95, 0.5 + ((p.speed||10) - (e.speed||10))*0.03);
+  if(Math.random() < chance){
     say('Got away safely!', 900, endBattle);
   } else {
     say("Couldn't escape!", 900, ()=> setTimeout(enemyTurn, 300));
@@ -468,26 +584,39 @@ function swapEnemy(mon){
 // ---- battle results ----
 function winBattle(){
   const e = battle.enemy, p = team[activeIdx];
-  p.level++; p.maxHp += 14;
-  p.hp = Math.min(p.maxHp, p.hp + 30);
+  ensureMonFields(p);
+  const xpGain = 8 + e.level*6 + (battle.trainer ? 10 : 0);
+  const res = (typeof gainXp==='function') ? gainXp(p, xpGain) : {gained:xpGain, ups:[]};
+  p.hp = Math.min(p.maxHp, p.hp + 8); // small post-battle recovery
+  if(!battle.trainer && typeof addMoney==='function') addMoney(15 + e.level*4);
+  if(typeof markSeen==='function') markSeen(e.sp.id);
   if(typeof scheduleSave==='function') scheduleSave(0);
-  say(`${e.name} fainted! ${p.name} grew to Lv${p.level}!`, 1600, ()=>{
-    renderTeam();
-    if(battle.queue.length){
-      const nxt = battle.queue.shift();
-      say(`${battle.trainer.name} sends out ${nxt.name}!`, 1300, ()=> swapEnemy(nxt));
-    } else if(battle.trainer){
-      const t = battle.trainer;
-      say(`${t.name} admits defeat!`, 1500, ()=>{
-        t.onBeat();
-        if(typeof scheduleSave==='function') scheduleSave(0);
-        const msg = t.id === 'vale' ? `You beat the Champion, ${t.name}! You are the new PokéLands champion!`
-          : `You beat ${t.name}! Got a Super Potion and 2 Poké Balls!`;
-        say(msg, 1800, endBattle);
-      });
-    } else {
-      endBattle();
-    }
+  const lvlMsg = res.ups.length ? ` ${p.name} grew to Lv${p.level}!` : '';
+  const evoMsg = (res.ups.find(u=>u.evo)||{}).evo;
+  say(`${e.name} fainted! +${res.gained} XP.${lvlMsg}`, 1500, ()=>{
+    const afterEvo = (cb)=>{
+      if(evoMsg){ say(`What? ${evoMsg.from} is evolving... into ${evoMsg.to}!`, 1700, cb); }
+      else cb();
+    };
+    afterEvo(()=>{
+      renderTeam(); refreshQuest();
+      if(battle.queue.length){
+        const nxt = battle.queue.shift();
+        say(`${battle.trainer.name} sends out ${nxt.name}!`, 1300, ()=> swapEnemy(nxt));
+      } else if(battle.trainer){
+        const t = battle.trainer;
+        say(`${t.name} admits defeat!`, 1300, ()=>{
+          t.onBeat();
+          if(typeof scheduleSave==='function') scheduleSave(0);
+          renderTeam(); refreshQuest();
+          const msg = t.id === 'vale' ? `You beat the Champion, ${t.name}! You are the new PokéLands champion!`
+            : `You beat ${t.name}! Got rewards!`;
+          say(msg, 1700, endBattle);
+        });
+      } else {
+        endBattle();
+      }
+    });
   });
 }
 function loseBattle(){
@@ -521,7 +650,7 @@ function endBattle(){
   if(bScene){ disposeScene(bScene); }
   bScene = null; bMon = null; bCam = null;
   inBattle = false; battle = null; lock = false;
-  scheduleSave(0);
+  if(typeof scheduleSave==='function') scheduleSave(0);
   $('battleBottom').classList.remove('show');
   $('enemyBox').style.display = 'none';
   $('playerBox').style.display = 'none';

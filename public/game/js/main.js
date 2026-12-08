@@ -91,6 +91,14 @@ function loop(){
     W.sun.position.set(px+40, 60, pz+30);
     W.sun.target.position.set(px, 0, pz);
   }
+  if(typeof tickClock==='function') tickClock(dt);
+  if(typeof GS!=='undefined' && GS.dayNight && W.scene && W.scene.fog){
+    const night = (typeof isNight==='function') && isNight();
+    const fogCol = night ? 0x0f1a33 : 0x87ceeb;
+    W.scene.background.setHex(fogCol);
+    W.scene.fog.color.setHex(fogCol);
+    if(renderer) renderer.toneMappingExposure = night ? 0.75 : 1.15;
+  }
 
   if(gameOn && !dialogOpen && !menuOpen && !transitioning && !preBattleOpen){
     for(const door of W.doors){
@@ -122,6 +130,7 @@ function loop(){
       bag[pk.it]++;
       refreshQuest();
       saveGame();
+      if(pk.it==='superPotion' && typeof GS!=='undefined') GS.flags.herbFound = true;
       openDialog([`You found a ${ITEMS[pk.it].name}!`]);
     }
   }
@@ -201,6 +210,7 @@ $('startBtn').onclick = () => {
   if(!chosenStarter) return;
   startNewGame();
 };
+window.startNewGame = startNewGame;
 $('continueBtn').onclick = () => {
   continueGame();
 };

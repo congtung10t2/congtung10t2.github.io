@@ -395,9 +395,21 @@ function routeEncounter(zn){
   return { pool:['squirtle','pidgey','pikachu','vulpix'], lv:[5,8] };   // Route 2, Lake Bridge
 }
 function wildEncounter(g){
-  const id = g.pool[Math.floor(Math.random()*g.pool.length)];
-  const lv = g.lv[0] + Math.floor(Math.random()*(g.lv[1]-g.lv[0]+1));
-  startBattle(mkMon(speciesById(id), lv), null);
+  let pool = g.pool;
+  if(typeof GS !== 'undefined' && GS.randomizer){
+    pool = SPECIES.filter(s=>!EVOS[s.id]).map(s=>s.id); // base species
+  }
+  let id = pool[Math.floor(Math.random()*pool.length)];
+  // night rares
+  if(typeof isNight==='function' && isNight() && Math.random()<0.25){
+    const night = ['vulpix','magnemite','oddish','psyduck'];
+    id = night[Math.floor(Math.random()*night.length)];
+  }
+  const lvMin = g.lv[0], lvMax = g.lv[1];
+  const lv = lvMin + Math.floor(Math.random()*(lvMax-lvMin+1));
+  const sp = speciesById(id) || speciesById(g.pool[0]);
+  if(typeof markSeen==='function') markSeen(sp.id);
+  startBattle(mkMon(sp, lv), null);
 }
 // ================= OVERWORLD DRAWING =================
 const miniCtx = $('mini').getContext('2d');

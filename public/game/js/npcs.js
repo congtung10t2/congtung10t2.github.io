@@ -38,12 +38,16 @@ const OUT_NPCS = [
     lines:['The road north leads to Route 1.','Watch out for tall grass. Wild Pokémon hide there!'] },
   { name:'Nurse Mai', x:19, z:-5, shirt:0xff8fb1, hat:0xffffff, heal:true, talkR:3.4, cooldown:90000,
     lines:['Hello, trainer! I can heal your Pokémon for free.','Come back and see me any time. Your team needs a rest between battles.'] },
+  { name:'Shopkeep', x:14, z:16, shirt:0x6d9eeb, shop:true,
+    lines:['Welcome to the Poké Mart!','Need supplies for your adventure?'] },
   { name:'Sailor', x:91, z:-2, shirt:0x42a5f5,
-    lines:['The lake bridge is the quickest way to Mistport.'] },
+    lines:['The lake bridge is the quickest way to Mistport.','Rumor: rare Pokémon appear at night.'] },
   { name:'Bug Catcher Tim', x:0, z:-72, shirt:0x7cb342, trainer:'tim' },
   { name:'Hiker Jo', x:-64, z:-4, shirt:0x8d6e63, trainer:'jo' },
   { name:'Captain Wave', x:265, z:-3, shirt:0x1e88e5, trainer:'wave' },
   { name:'Ranger Dune', x:0, z:186, shirt:0xc0a060, trainer:'dune' },
+  { name:'Ranger Mira', x:-20, z:-90, shirt:0x66bb6a,
+    lines:()=>{ updateSideQuests(); const s=GS.sideQuests.herbs; if(s && s.done && !s.claimed) return ['You found the forest herb! Claim your reward in the menu (Quests).']; return ['I lost a herb near the forest road. If you find a Super Potion there, check your Quests!']; } },
 ];
 function profLines(){
   const o = currentObjective();
@@ -85,8 +89,9 @@ function makeNPC(parent, d, x, z, y, wld){
   let marker = null;
   if(d.trainer){ marker = bangSprite('!', '#ffd600'); g.add(marker); }
   if(d.heal){ marker = bangSprite('+', '#43a047'); g.add(marker); }
+  if(d.shop){ marker = bangSprite('$', '#4fc3f7'); g.add(marker); }
   parent.add(g);
-  const npc = { name:d.name, x, z, mesh:g, lines:d.lines, trainer:d.trainer, heal:d.heal,
+  const npc = { name:d.name, x, z, mesh:g, lines:d.lines, trainer:d.trainer, heal:d.heal, shop:d.shop,
                 talkR:d.talkR || 2.8, marker, cooldown:d.cooldown || 0, lastHeal:0 };
   wld.npcs.push(npc);
   ALL_NPCS.push(npc);

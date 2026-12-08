@@ -33,6 +33,9 @@ function nearestNPC(){
   return best;
 }
 function talkTo(n){
+  if(n.shop){
+    return openDialog(n.lines, ()=> { if(typeof openShopMenu==='function') openShopMenu(); });
+  }
   if(n.heal){
     if(n.cooldown){
       const left = n.lastHeal ? n.cooldown - (performance.now() - n.lastHeal) : 0;
@@ -42,7 +45,7 @@ function talkTo(n){
       n.lastHeal = performance.now();
     }
     openDialog(n.lines, ()=>{
-      team.forEach(m => m.hp = m.maxHp);
+      team.forEach(m => { m.hp = m.maxHp; m.status=null; m.sleepTurns=0; });
       renderTeam();
       if(typeof scheduleSave==='function') scheduleSave(0);
       openDialog(['Your Pokémon are fully healed!','We hope to see you again!']);

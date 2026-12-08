@@ -104,6 +104,7 @@
   .mbtn small{ display:block; font-size:8px; color:#666; margin-top:5px; }
   .mbtn .eff{ display:block; font-size:8px; margin-top:4px; font-weight:bold; }
   .mbtn.wide{ grid-column:1 / -1; }
+  .mbtn.danger{ background:#ffd6d1; border-color:#a33; }
   .pmBtn{ display:flex; align-items:center; gap:7px; text-align:left; }
   .pmBtn img{ width:26px; height:26px; flex:none; }
   .pmBtn span{ min-width:0; }
