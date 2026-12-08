@@ -14,17 +14,27 @@
 <div id="title">
   <h1>POKÉLANDS 3D</h1>
   <p class="sub">An adventure across the land</p>
-  <p>Choose your starter partner!</p>
-  <div id="starterPick"></div>
-  <p id="pickHint">Pick a starter to continue...</p>
-  <button id="startBtn" disabled>START ADVENTURE</button>
-  <div id="controlPick">
-    <span class="cpLabel">CONTROLS</span>
-    <div class="cpBtns">
-      <button class="cpBtn" id="ctrlKeyboard" onclick="pickControl('keyboard')">KEYBOARD</button>
-      <button class="cpBtn" id="ctrlTouch" onclick="pickControl('touch')">TOUCH</button>
-    </div>
+
+  <div id="titleMain">
+    <button id="continueBtn" class="titleBtn" style="display:none">CONTINUE</button>
+    <button id="newGameBtn" class="titleBtn secondary">NEW GAME</button>
   </div>
+
+  <div id="newGamePane" style="display:none">
+    <p>Choose your starter partner!</p>
+    <div id="starterPick"></div>
+    <p id="pickHint">Pick a starter to continue...</p>
+    <div id="controlPick">
+      <span class="cpLabel">CONTROLS</span>
+      <div class="cpBtns">
+        <button class="cpBtn" id="ctrlKeyboard" onclick="pickControl('keyboard')">KEYBOARD</button>
+        <button class="cpBtn" id="ctrlTouch" onclick="pickControl('touch')">TOUCH</button>
+      </div>
+    </div>
+    <button id="startBtn" disabled>START ADVENTURE</button>
+    <button id="backTitleBtn" class="titleBtn ghost">BACK</button>
+  </div>
+
   <p class="credit">Fan-made demo. Pokémon and all related names are trademarks of<br>Nintendo / Game Freak. This project is not affiliated with them.</p>
 </div>
 
@@ -102,6 +112,7 @@
 <script src="js/menu.js"></script>
 <script src="js/prebattle.js"></script>
 <script src="js/touch.js"></script>
+<script src="js/save.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

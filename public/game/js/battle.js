@@ -360,6 +360,7 @@ function enemyTurn(){
       refreshBattleUI();
       setTimeout(()=>{
         if(p.hp <= 0){
+          if(typeof scheduleSave==='function') scheduleSave(0);
           faintAnim(bMon.p, ()=> setTimeout(loseBattle, 800));
         } else {
           promptPlayer();
@@ -371,7 +372,7 @@ function enemyTurn(){
 
 // ---- ball (wild only) ----
 // Rare Candy: +1 level, +14 max HP, and the same amount healed
-function levelUp(m){ m.level++; m.maxHp += 14; m.hp = Math.min(m.maxHp, m.hp + 14); }
+function levelUp(m){ m.level++; m.maxHp += 14; m.hp = Math.min(m.maxHp, m.hp + 14); if(typeof scheduleSave==='function') scheduleSave(0); }
 function throwBall(){
   if(lock || !battle || !bScene) return;
   lock = true; updateButtons(); backToMenu();
@@ -407,12 +408,12 @@ function throwBall(){
               // already on the team: no duplicate, the caught Pokémon becomes a Rare Candy for the owned one
               levelUp(owned);
               say(`Gotcha! ${e.name} is already yours, so ${owned.name} ate a Rare Candy!`, 1400, ()=>{
-                say(`${owned.name} grew to Lv${owned.level}!`, 1300, ()=>{ renderTeam(); endBattle(); });
+                say(`${owned.name} grew to Lv${owned.level}!`, 1300, ()=>{ renderTeam(); if(typeof scheduleSave==='function') scheduleSave(0); endBattle(); });
               });
             } else {
               say(`Gotcha! ${e.name} was caught!`, 1400, ()=>{
                 if(team.length < 6) team.push({...e});
-                renderTeam(); endBattle();
+                renderTeam(); if(typeof scheduleSave==='function') scheduleSave(0); endBattle();
               });
             }
           } else {
@@ -469,6 +470,7 @@ function winBattle(){
   const e = battle.enemy, p = team[activeIdx];
   p.level++; p.maxHp += 14;
   p.hp = Math.min(p.maxHp, p.hp + 30);
+  if(typeof scheduleSave==='function') scheduleSave(0);
   say(`${e.name} fainted! ${p.name} grew to Lv${p.level}!`, 1600, ()=>{
     renderTeam();
     if(battle.queue.length){
@@ -478,6 +480,7 @@ function winBattle(){
       const t = battle.trainer;
       say(`${t.name} admits defeat!`, 1500, ()=>{
         t.onBeat();
+        if(typeof scheduleSave==='function') scheduleSave(0);
         const msg = t.id === 'vale' ? `You beat the Champion, ${t.name}! You are the new PokéLands champion!`
           : `You beat ${t.name}! Got a Super Potion and 2 Poké Balls!`;
         say(msg, 1800, endBattle);
@@ -518,6 +521,7 @@ function endBattle(){
   if(bScene){ disposeScene(bScene); }
   bScene = null; bMon = null; bCam = null;
   inBattle = false; battle = null; lock = false;
+  scheduleSave(0);
   $('battleBottom').classList.remove('show');
   $('enemyBox').style.display = 'none';
   $('playerBox').style.display = 'none';

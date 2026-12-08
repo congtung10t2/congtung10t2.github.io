@@ -62,6 +62,7 @@ window.menuUseOn = i => {
     menuMsg = `${p.name} recovered ${p.hp - before} HP!`;
     menuUseItem = null;
     renderTeam(); refreshQuest();
+    scheduleSave(0);
   }
   renderMenu();
 };

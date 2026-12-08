@@ -339,6 +339,7 @@ function transition(fn){
   $('fade').classList.add('on');
   setTimeout(()=>{
     fn();
+    if(typeof scheduleSave==='function') scheduleSave(200);
     setTimeout(()=>{
       $('fade').classList.remove('on');
       setTimeout(()=>{ transitioning = false; }, 320);

@@ -44,6 +44,7 @@ function talkTo(n){
     openDialog(n.lines, ()=>{
       team.forEach(m => m.hp = m.maxHp);
       renderTeam();
+      if(typeof scheduleSave==='function') scheduleSave(0);
       openDialog(['Your Pokémon are fully healed!','We hope to see you again!']);
     });
     return;

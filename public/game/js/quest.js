@@ -7,6 +7,7 @@ function refreshQuest(){
     '<br>Progress ' + beaten.size + '/' + STORY.length +
     (o ? '<br>Goal: ' + o : '<br>Story complete!') +
     '<br>Bag: Potion x' + bag.potion + ' | Super x' + bag.superPotion + ' | Ball x' + bag.ball;
+  if(typeof scheduleSave==='function') scheduleSave(800);
 }
 function startTrainerBattle(key){
   const T = TRAINERS[key];

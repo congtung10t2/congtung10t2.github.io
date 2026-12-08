@@ -121,6 +121,7 @@ function loop(){
       W.scene.remove(pk.mesh);
       bag[pk.it]++;
       refreshQuest();
+      saveGame();
       openDialog([`You found a ${ITEMS[pk.it].name}!`]);
     }
   }
@@ -180,19 +181,35 @@ function playIntro(){
                 'Wild Pokémon hide in tall grass. Watch out when you walk through it! Nurse Mai outside the Poké Center heals for free.']);
   }, INTRO_DUR*1000 + 300);
 }
+function showTitleMain(){
+  const has = hasSave();
+  $('titleMain').style.display = 'block';
+  $('newGamePane').style.display = 'none';
+  $('continueBtn').style.display = has ? 'inline-block' : 'none';
+  $('newGameBtn').className = has ? 'titleBtn secondary' : 'titleBtn';
+}
+function showNewGamePane(){
+  $('titleMain').style.display = 'none';
+  $('newGamePane').style.display = 'block';
+}
+$('newGameBtn').onclick = () => {
+  if(hasSave() && !confirm('Start a new game? This will overwrite your saved progress.')) return;
+  showNewGamePane();
+};
+$('backTitleBtn').onclick = () => { showTitleMain(); };
 $('startBtn').onclick = () => {
   if(!chosenStarter) return;
-  team = [ mkMon(chosenStarter, 5) ];
-  activeIdx = 0;
-  gameOn = true;
-  gotoWorld(OUT, 0, 6);
-  renderTeam();
-  refreshQuest();
-  playIntro();
+  startNewGame();
 };
+$('continueBtn').onclick = () => {
+  continueGame();
+};
+showTitleMain();
 renderStarters();
 renderTeam();
 refreshQuest();
 makeSparkles($('title'), 40);
 OUT.scene.add(player.mesh);
+// periodic autosave (position/progress) while playing
+setInterval(()=>{ if(gameOn && !inBattle && !preBattleOpen && !transitioning) saveGame(); }, 15000);
 loop();
