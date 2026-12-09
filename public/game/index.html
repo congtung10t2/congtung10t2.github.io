@@ -42,7 +42,14 @@
   <h3>PARTY</h3>
   <div id="team"></div>
 </div>
-<div id="quest" class="cbox"></div>
+<div id="quest" class="cbox">
+  <button id="questToggle" aria-label="Collapse story panel" aria-expanded="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </button>
+  <div id="questBody"></div>
+</div>
 <div id="zone"></div>
 <canvas id="mini" width="170" height="170"></canvas>
 <div id="controls" class="cbox">WASD / Arrows move &nbsp;•&nbsp; E talk &nbsp;•&nbsp; V bag &amp; Pokémon &nbsp;•&nbsp; walk into doors to enter</div>

@@ -34,7 +34,7 @@ function refreshQuest(){
     const mark = s.claimed ? '✔' : (s.done ? '!' : '○');
     return `${mark} ${q.name}`;
   }).join('<br>');
-  $('quest').innerHTML = '<b>STORY</b><br>' +
+  $('questBody').innerHTML = '<b>STORY</b><br>' +
     STORY.map(([id,n]) => (beaten.has(id) ? '✔ ' : '○ ') + n).join('<br>') +
     '<br>Progress ' + beaten.size + '/' + STORY.length +
     (o ? '<br>Goal: ' + o : '<br>Story complete!') +
@@ -66,3 +66,18 @@ function startTrainerBattle(key){
   };
   startBattle(trainer.team[0], trainer);
 }
+(function(){
+  const KEY = 'pokelands-quest-collapsed';
+  const panel = $('quest'), btn = $('questToggle');
+  if(!panel || !btn) return;
+  function apply(collapsed){
+    panel.classList.toggle('collapsed', collapsed);
+    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    btn.setAttribute('aria-label', collapsed ? 'Expand story panel' : 'Collapse story panel');
+    try{ localStorage.setItem(KEY, collapsed ? '1' : '0'); }catch(e){}
+  }
+  let saved = null;
+  try{ saved = localStorage.getItem(KEY); }catch(e){}
+  apply(saved === '1');
+  btn.addEventListener('click', () => apply(!panel.classList.contains('collapsed')));
+})();
