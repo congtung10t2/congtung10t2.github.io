@@ -3,6 +3,10 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if(k === 'escape' && menuOpen){ closeMenu(); return; }
   if(k === 'v' && !e.repeat){ toggleMenu(); return; }
+  if(k === 'c' && !e.repeat && gameOn && !dialogOpen && !menuOpen && !preBattleOpen && !transitioning){
+    pickControl(chosenControl === 'touch' ? 'keyboard' : 'touch');
+    return;
+  }
   keys[k] = true;
   if(k === 'e' && !e.repeat && !menuOpen) onInteract();
 });

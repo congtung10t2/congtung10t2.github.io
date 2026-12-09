@@ -62,6 +62,7 @@ function renderMenu(){
     }).join('');
   } else if(menuTab === 'options'){
     body = `
+      <button class="mbtn" onclick="toggleControlMode()">Controls: ${chosenControl === 'touch' ? 'Touch' : 'Keyboard'}</button>
       <button class="mbtn" onclick="toggleDifficulty()">Difficulty: ${GS.difficulty}</button>
       <button class="mbtn" onclick="toggleDayNight()">Day/Night: ${GS.dayNight?'ON':'OFF'}</button>
       <button class="mbtn" onclick="toggleRandomizer()">Randomizer: ${GS.randomizer?'ON':'OFF'}</button>

@@ -100,6 +100,10 @@ addEventListener('blur', resetStick);
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden) resetStick(); });
 
 // ---- bag button + tap shortcuts ----
+window.toggleControlMode = function(){
+  pickControl(chosenControl === 'touch' ? 'keyboard' : 'touch');
+  renderMenu();
+};
 $('touchMenuBtn').addEventListener('click', e => {
   e.preventDefault();
   if(chosenControl !== 'touch') return;
