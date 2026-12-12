@@ -1,9 +1,13 @@
 // ================= SAVE / LOAD (localStorage) =================
-const SAVE_KEY = 'pokelands-save-v1';
+const SAVE_KEY = 'monsterlands-save-v1';
+const SAVE_VERSION = 3;
+function readRawSave(){
+  return localStorage.getItem(SAVE_KEY);
+}
 let saveTimer = null;
 
 function hasSave(){
-  try{ return !!localStorage.getItem(SAVE_KEY); }catch(e){ return false; }
+  try{ return !!readRawSave(); }catch(e){ return false; }
 }
 function clearSave(){
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
@@ -36,7 +40,7 @@ function saveGame(){
   if(!gameOn || inBattle || preBattleOpen) return;
   try{
     const data = {
-      v: 2,
+      v: SAVE_VERSION,
       starter: chosenStarter ? chosenStarter.id : null,
       team: team.map(serializeMon),
       activeIdx,
@@ -56,10 +60,10 @@ function saveGame(){
 }
 function loadGame(){
   try{
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = readRawSave();
     if(!raw) return null;
     const d = JSON.parse(raw);
-    if(!d || !Array.isArray(d.team) || !d.team.length) return null;
+    if(!d || (d.v|0) !== SAVE_VERSION || !Array.isArray(d.team) || !d.team.length) return null;
     return d;
   }catch(e){ return null; }
 }

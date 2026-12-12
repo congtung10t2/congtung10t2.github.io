@@ -2,7 +2,7 @@
 // ================= MOVE EFFECTS v2: glow, real lights, eased motion, screen shake =================
 const FX_COL = { tackle:0xffffff, quick:0xffffff, bodyslam:0xffe0b0, thundershock:0xffe14d, thunderbolt:0xfff7b0,
   ember:0xff7a1a, firefang:0xff5a1a, bubble:0x9fe3ff, aquajet:0x6ec6ff, vinewhip:0x8ce05a, razorleaf:0x8ce05a,
-  mud:0x8a5a2b, quake:0xc49a5a };
+  mud:0x8a5a2b, quake:0xc49a5a, hex:0xb06cff, drain:0x8a3fd0, arcane:0x9fb4ff };
 // easing curves: smooth start/finish instead of linear motion
 const EZ = {
   out: k => 1 - Math.pow(1 - k, 3),
@@ -335,6 +335,56 @@ function impactBurst(parent, pos, color=0xffeb3b){
   shake(.12);
 }
 // dispatch: every move plays its own effect
+// Hex Bolt: purple wisps spiral up around the target
+function fxHex(parent, to, landed){
+  for(let i=0;i<14;i++){
+    setTimeout(()=>{
+      const s = glowSprite(parent, to, i%2 ? 0xb06cff : 0x6a2fb0, .45);
+      const a0 = Math.random()*6.28, r = .5 + Math.random()*.6;
+      tween(.55, k=>{
+        const a = a0 + k*5;
+        s.position.set(to.x + Math.cos(a)*r*(1-k*.4), to.y - .6 + k*2.2, to.z + Math.sin(a)*r*(1-k*.4));
+        s.material.opacity = 1 - k*.8;
+      }, ()=> fxRemove(parent, s));
+    }, i*22);
+  }
+  flashLight(0xb06cff, 3, to, .5);
+  fxRing(parent, to.clone().setY(0), 0xb06cff, 4, .6);
+  setTimeout(landed, 420);
+}
+// Soul Drain: streams of spirit light are pulled from the target to the attacker
+function fxDrain(parent, from, to, landed){
+  for(let i=0;i<12;i++){
+    setTimeout(()=>{
+      const s = glowSprite(parent, to, i%2 ? 0xd9a6ff : 0x8a3fd0, .4);
+      const mid = to.clone().lerp(from, .5); mid.y += 1.5 + Math.random();
+      tween(.5, k=>{
+        const a = 1-k;
+        s.position.set(a*a*to.x + 2*a*k*mid.x + k*k*from.x, a*a*to.y + 2*a*k*mid.y + k*k*from.y, a*a*to.z + 2*a*k*mid.z + k*k*from.z);
+        s.material.opacity = 1 - k*.5;
+      }, ()=> fxRemove(parent, s));
+    }, i*35);
+  }
+  flashLight(0x8a3fd0, 2.5, to, .6);
+  shake(.1);
+  setTimeout(landed, 520);
+}
+// Arcane Bolt: the wizard's glowing orb arcs from the staff to the target
+function fxArcane(parent, from, to, landed){
+  const o = glowSprite(parent, from, 0x9fb4ff, 1.2), c = glowSprite(parent, from, 0xffffff, .5);
+  tween(.45, k=>{
+    o.position.lerpVectors(from, to, EZ.io(k)); o.position.y += Math.sin(k*Math.PI)*1.2;
+    c.position.copy(o.position);
+    if(Math.random() < .7) sparkBurst(parent, o.position.clone(), 0xb9c8ff, 1, .6, .3);
+  }, ()=>{
+    fxRemove(parent, o); fxRemove(parent, c);
+    flashLight(0x9fb4ff, 3.5, to, .45);
+    fxRing(parent, to.clone().setY(0), 0x9fb4ff, 5, .5);
+    sparkBurst(parent, to.clone(), 0xdfe6ff, 14, 2, .5);
+    shake(.12);
+    landed();
+  });
+}
 function playMoveFx(parent, fx, att, def, landed){
   const from = att.position.clone().add(new THREE.Vector3(0,.9,0));
   const to = def.position.clone().add(new THREE.Vector3(0,1.1,0));
@@ -351,6 +401,9 @@ function playMoveFx(parent, fx, att, def, landed){
     case 'bodyslam':     return fxSlam(parent, to, landed);
     case 'mud':          return fxMud(parent, from, to, landed);
     case 'quake':        return fxQuake(parent, to, landed);
+    case 'hex':          return fxHex(parent, to, landed);
+    case 'drain':        return fxDrain(parent, from, to, landed);
+    case 'arcane':       return fxArcane(parent, from, to, landed);
     default:             return landed();     // Tackle: plain contact
   }
 }

@@ -63,14 +63,34 @@
   #title h1{ animation:titleFloat 3.2s ease-in-out infinite; }
   @keyframes titleFloat{ 50%{ transform:translateY(-6px); } }
 
-  #enemyBox{ top:14px; left:14px; width:272px; display:none; z-index:9; }
-  #playerBox{ right:14px; bottom:196px; width:272px; display:none; z-index:9; }
+  #enemyBox{ top:12px; left:12px; width:296px; max-height:calc(100vh - 180px); overflow-y:auto; display:none; z-index:9; }
+  #playerBox{ right:12px; bottom:168px; width:296px; max-height:calc(100vh - 200px); overflow-y:auto; display:none; z-index:9; }
+  .rosterTitle{ font-size:9px; color:var(--violet); letter-spacing:1px; margin-bottom:6px; text-shadow:0 0 8px rgba(176,108,255,.5); }
+  .rosterList{ display:flex; flex-direction:column; gap:5px; }
+  .uCard{
+    background:rgba(12,6,26,.72); border:2px solid var(--line); border-radius:6px;
+    padding:5px 7px; transition:border-color .15s, box-shadow .15s, opacity .2s;
+  }
+  .uCard.master{ border-color:#5a4494; background:rgba(28,14,56,.85); margin-bottom:6px; }
+  .uCard.act{ border-color:var(--gold); box-shadow:0 0 10px rgba(255,179,71,.55); }
+  .uCard.faint{ opacity:.42; filter:grayscale(.7); }
+  .uCard.targetable{ cursor:pointer; border-color:var(--blood); box-shadow:0 0 10px rgba(224,36,94,.5); }
+  .uCard.targetable:hover{ background:rgba(70,18,46,.85); }
+  .uHead{ display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:8px; line-height:1.4; }
+  .uName{ display:flex; align-items:center; gap:5px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .uMeta{ font-size:7px; color:var(--dim); flex:none; }
+  .uSub{ display:flex; justify-content:space-between; align-items:center; gap:4px; margin-top:3px; font-size:7px; color:var(--dim); }
+  .uTags{ display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+  .uTag{ font-size:6px; padding:1px 4px; border-radius:3px; border:1px solid #000; color:#fff; background:#4a2a7a; }
+  .uTag.ward{ background:#2b4c9a; color:#cfe3ff; }
+  .uTag.st{ background:#8c1d40; }
   .brow{ display:flex; justify-content:space-between; align-items:center; font-size:11px; }
   .blv{ font-size:9px; color:#444; }
   #eType, #pType{ display:inline-block; margin:5px 0 2px; }
   .typeBadge{ display:inline-block; font-size:8px; padding:3px 8px; border:2px solid #222; border-radius:20px; color:#222; }
-  .hpbar{ height:15px; background:#3a3a3a; border:3px solid #222; border-radius:7px; overflow:hidden; margin:6px 0 4px; }
-  .hpfill{ height:100%; width:100%; background:#55b855; transition:width .5s ease; }
+  .typeIcon{ font-size:9px; }
+  .hpbar{ height:10px; background:#3a3a3a; border:2px solid #222; border-radius:5px; overflow:hidden; margin:4px 0 2px; }
+  .hpfill{ height:100%; width:100%; background:#55b855; transition:width .4s ease; }
   .hptxt{ font-size:8px; color:#444; text-align:right; }
 
   #battleBottom{
@@ -164,10 +184,11 @@
   @media (max-width:760px){
     #battleBottom{ flex-direction:column; }
     #menuBox{ width:100%; }
-    #playerBox{ bottom:auto; top:120px; }
+    #enemyBox{ top:8px; left:8px; width:min(215px,47vw); max-height:42vh; }
+    #playerBox{ top:8px; right:8px; bottom:auto; width:min(215px,47vw); max-height:42vh; }
   }
 
-  /* ===== pre-battle Pokémon select ===== */
+  /* ===== pre-battle monster select ===== */
   #preBattle{
     position:absolute; inset:0; z-index:26; display:none;
     align-items:center; justify-content:center; padding:24px; overflow-y:auto;
@@ -310,12 +331,16 @@
     width:min(92vw,620px); min-height:64px; padding:8px 10px;
     font-size:9px; line-height:1.7; bottom:calc(8px + env(safe-area-inset-bottom, 0px));
   }
-  body.touch-mode #enemyBox{ top:calc(8px + env(safe-area-inset-top, 0px)); left:8px; width:min(200px,46vw); padding:6px 8px; }
-  body.touch-mode #playerBox{ right:8px; width:min(200px,46vw); padding:6px 8px; }
+  body.touch-mode #enemyBox{ top:calc(8px + env(safe-area-inset-top, 0px)); left:8px; width:min(210px,46vw); max-height:40vh; padding:6px 8px; }
+  body.touch-mode #playerBox{ top:calc(8px + env(safe-area-inset-top, 0px)); right:8px; bottom:auto; width:min(210px,46vw); max-height:40vh; padding:6px 8px; }
+  body.touch-mode .rosterTitle{ font-size:7px; margin-bottom:4px; }
+  body.touch-mode .uCard{ padding:4px 5px; }
+  body.touch-mode .uHead{ font-size:7px; }
+  body.touch-mode .uMeta, body.touch-mode .uSub{ font-size:6px; }
   body.touch-mode .brow{ font-size:9px; }
   body.touch-mode .blv{ font-size:7px; }
   body.touch-mode .typeBadge{ font-size:6px; padding:2px 6px; }
-  body.touch-mode .hpbar{ height:10px; border-width:2px; margin:4px 0 3px; }
+  body.touch-mode .hpbar{ height:8px; border-width:2px; margin:3px 0 2px; }
   body.touch-mode .hptxt{ font-size:7px; }
   body.touch-mode #vsIntro{ font-size:40px; letter-spacing:6px; }
   body.touch-mode #battleBottom{
@@ -377,3 +402,81 @@
     #controlPick{ margin-top:10px; }
     .credit{ margin-top:12px; }
   }
+
+/* =====================================================================
+   DARK MONSTER / GHOST / DEVIL THEME  (overrides — keep at end of file)
+   ===================================================================== */
+:root{
+  --bg0:#07040f; --bg1:#120a24; --panel:#150d26; --panel2:#1e1236; --line:#4a2a7a;
+  --ink:#e8dcff; --dim:#a894cc; --blood:#e0245e; --violet:#b06cff; --ecto:#7de3ff; --gold:#ffb347;
+}
+body{ background:#000; }
+.cbox{
+  background:linear-gradient(180deg,var(--panel2),var(--panel)); color:var(--ink);
+  border:3px solid var(--line); border-radius:6px;
+  box-shadow:0 0 0 2px #000, 0 0 18px rgba(176,108,255,.28), inset 0 0 14px rgba(0,0,0,.55);
+}
+#hud h3, #menuPanel h3{ color:var(--violet); text-shadow:0 0 8px rgba(176,108,255,.7); }
+.tmRow.act{ color:var(--gold); }
+.tmHp{ color:var(--dim); }
+.miniHp, .hpbar{ background:#0b0616; border-color:#000; box-shadow:inset 0 0 6px #000; }
+.hpfill{ box-shadow:0 0 8px rgba(125,227,255,.35); }
+#zone{ background:rgba(12,6,24,.88); border-color:var(--blood); color:var(--ink);
+  text-shadow:0 0 8px var(--blood); box-shadow:0 0 22px rgba(224,36,94,.45); }
+#mini{ border-color:var(--line); box-shadow:0 0 16px rgba(176,108,255,.35); filter:saturate(.9) brightness(.9); }
+.typeBadge{ border-color:#000; color:#0b0616; font-weight:bold; box-shadow:0 0 8px rgba(0,0,0,.5); }
+
+.mbtn{ background:linear-gradient(180deg,#2a1850,#1a0e33); color:var(--ink); border:3px solid var(--line);
+  border-radius:6px; box-shadow:0 3px 0 #000; }
+.mbtn:hover:not(:disabled){ background:linear-gradient(180deg,#46257f,#2a1850); border-color:var(--violet);
+  box-shadow:0 3px 0 #000, 0 0 14px rgba(176,108,255,.6); }
+.mbtn small{ color:var(--dim); }
+.mbtn.danger{ background:#4a0f22; border-color:var(--blood); }
+.mbtn.masterSkill{ border-color:var(--ecto); color:var(--ecto); text-shadow:0 0 8px rgba(125,227,255,.5); }
+.mbtn.masterSkill:hover:not(:disabled){ border-color:var(--ecto); box-shadow:0 3px 0 #000, 0 0 16px rgba(125,227,255,.6); }
+.pCard{ background:#1a0e33; color:var(--ink); border-color:var(--line); }
+#menuPanel{ border-color:var(--violet); }
+
+/* title screen: haunted night sky with a blood moon */
+#title{
+  background:
+    radial-gradient(circle at 78% 16%, rgba(224,36,94,.55) 0 5%, rgba(224,36,94,.16) 9%, transparent 22%),
+    radial-gradient(ellipse at 50% 100%, rgba(120,40,160,.45), transparent 55%),
+    radial-gradient(ellipse at 50% 30%, #1d0f3a 0%, #07040f 75%);
+}
+#title h1{ color:var(--violet); letter-spacing:3px;
+  text-shadow:0 0 14px rgba(176,108,255,.9), 0 0 38px rgba(224,36,94,.55), 4px 4px 0 #1a0833, -2px 2px 0 #1a0833, 2px -2px 0 #1a0833, -2px -2px 0 #1a0833; }
+#title .sub{ color:#c9a8ff; letter-spacing:2px; }
+.starterCard{ background:linear-gradient(180deg,#24133f,#150d26); color:var(--ink); border-color:var(--line);
+  box-shadow:0 4px 0 #000, 0 0 16px rgba(176,108,255,.2); }
+.starterCard .mvs{ color:var(--dim); }
+.starterCard.sel{ border-color:var(--blood); box-shadow:0 0 0 3px var(--blood), 0 10px 26px rgba(224,36,94,.55); }
+#pickHint{ color:var(--blood); }
+#startBtn, .titleBtn{ background:linear-gradient(180deg,#e0245e,#9c1240); color:#fff; border-color:#000;
+  text-shadow:0 0 8px rgba(0,0,0,.8); box-shadow:0 4px 0 #000, 0 0 18px rgba(224,36,94,.45); }
+#startBtn:hover:not(:disabled), .titleBtn:hover:not(:disabled){ background:linear-gradient(180deg,#ff3a78,#b8184d); }
+.titleBtn.secondary{ background:linear-gradient(180deg,#6a3fb0,#3e1f78); }
+.titleBtn.secondary:hover{ background:linear-gradient(180deg,#8458d4,#52299a); }
+.titleBtn.danger{ background:#5a1022; }
+.titleBtn.ghost{ background:#241538; color:var(--dim); }
+.titleBtn.ghost:hover{ background:#33204f; }
+.cpBtn{ background:#150d26; color:var(--dim); border-color:var(--line); }
+.cpBtn.sel{ background:var(--blood); color:#fff; border-color:#000; }
+.spark{ background:#e8c9ff; box-shadow:0 0 10px 3px rgba(176,108,255,.9); }
+.ic-title{ color:var(--violet); text-shadow:4px 4px 0 #1a0833,-2px 2px 0 #1a0833,2px -2px 0 #1a0833,0 0 30px rgba(224,36,94,.75); }
+.ic-sub{ color:#d3b8ff; }
+#introCard{ background:radial-gradient(ellipse at center, rgba(40,8,60,.6), rgba(0,0,0,0) 70%); }
+
+/* pre-battle select */
+#preBattle{
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(90,30,140,.92), rgba(5,2,12,.97) 72%),
+    repeating-linear-gradient(135deg, rgba(176,108,255,.04) 0 2px, transparent 2px 12px);
+}
+.pbTitle{ color:var(--blood); text-shadow:0 0 16px rgba(224,36,94,.8), 3px 3px 0 #1a0833; }
+.pbEnemyPic{ border-color:var(--blood); background:radial-gradient(circle at 50% 35%, #5a2a8a, #12081f 75%);
+  box-shadow:0 0 26px rgba(224,36,94,.45); }
+.pbLead, .pbEnemyName .blv{ color:#d3b8ff; }
+#dlg{ border-color:var(--violet); }
+#quest, #controls{ color:var(--ink); }
+#vsIntro{ color:var(--blood); text-shadow:0 0 24px rgba(224,36,94,.9), 4px 4px 0 #1a0833; }

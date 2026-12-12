@@ -18,12 +18,12 @@ function baseHill(x,z){
   return 2.4*Math.sin(x*.035+1.3)*Math.cos(z*.03) + 1.6*Math.sin(z*.07 - x*.025) + .8*Math.cos((x+z)*.11);
 }
 const HARBOR = { x:172, z:0, flat:18 };
-const ISLAND = { x0:255, x1:275, z0:-8, z1:8 };          // Captain Wave's island at the end of the pier
+const ISLAND = { x0:255, x1:275, z0:-8, z1:8 };          // Tidewarden Wave's island at the end of the pier
 function inIsland(x,z){ return x > ISLAND.x0 && x < ISLAND.x1 && z > ISLAND.z0 && z < ISLAND.z1; }
 // normal land: rolling hills, flattened around towns and roads, with a mountain in the far north
 function landHeight(x,z){
   const d = Math.min(roadDist(x,z)-2,
-                     Math.hypot(x-OAK.x, z-OAK.z) - OAK.flat,
+                     Math.hypot(x-HOME_TOWN.x, z-HOME_TOWN.z) - HOME_TOWN.flat,
                      Math.hypot(x-MIST.x, z-MIST.z) - MIST.flat,
                      Math.hypot(x-HARBOR.x, z-HARBOR.z) - HARBOR.flat,
                      lakeDist(x,z) - 3);
@@ -53,58 +53,58 @@ function paintRegions(g, P){
   const dg = g.createLinearGradient(0, P(138), 0, sandTop);
   dg.addColorStop(0, 'rgba(230,201,138,0)'); dg.addColorStop(1, 'rgba(230,201,138,1)');
   g.fillStyle = dg; g.fillRect(0, P(138), CANVAS, sandTop - P(138));
-  g.fillStyle = '#e6c98a'; g.fillRect(0, sandTop, CANVAS, CANVAS - sandTop);
+  g.fillStyle = '#4a3a58'; g.fillRect(0, sandTop, CANVAS, CANVAS - sandTop);
   for(let i=0;i<3500;i++){
-    g.fillStyle = Math.random() < .5 ? 'rgba(190,150,90,.25)' : 'rgba(255,238,190,.28)';
-    g.beginPath(); g.arc(Math.random()*CANVAS, sandTop + Math.random()*(CANVAS-sandTop), 2+Math.random()*5, 0, Math.PI*2); g.fill();
+    g.fillStyle = wrng() < .5 ? 'rgba(190,150,90,.25)' : 'rgba(255,238,190,.28)';
+    g.beginPath(); g.arc(wrng()*CANVAS, sandTop + wrng()*(CANVAS-sandTop), 2+wrng()*5, 0, Math.PI*2); g.fill();
   }
   const rockBot = P(-168);
-  g.fillStyle = '#6f757d'; g.fillRect(0, 0, CANVAS, rockBot);
+  g.fillStyle = '#34303f'; g.fillRect(0, 0, CANVAS, rockBot);
   for(let i=0;i<3500;i++){
-    g.fillStyle = Math.random() < .5 ? 'rgba(60,64,72,.35)' : 'rgba(175,181,190,.25)';
-    g.beginPath(); g.arc(Math.random()*CANVAS, Math.random()*rockBot, 2+Math.random()*5, 0, Math.PI*2); g.fill();
+    g.fillStyle = wrng() < .5 ? 'rgba(60,64,72,.35)' : 'rgba(175,181,190,.25)';
+    g.beginPath(); g.arc(wrng()*CANVAS, wrng()*rockBot, 2+wrng()*5, 0, Math.PI*2); g.fill();
   }
 }
 // the sea east of the lake, the shoreline, the pier and Harbor Island
 function paintSea(g, P){
-  g.fillStyle = '#e9d9a0'; g.fillRect(P(193), 0, (198-193)*S, CANVAS);
-  g.fillStyle = '#2f7fc1'; g.fillRect(P(198), 0, CANVAS - P(198), CANVAS);
+  g.fillStyle = '#5a4a68'; g.fillRect(P(193), 0, (198-193)*S, CANVAS);
+  g.fillStyle = '#241a66'; g.fillRect(P(198), 0, CANVAS - P(198), CANVAS);
   for(let i=0;i<1500;i++){
-    g.fillStyle = Math.random() < .5 ? 'rgba(180,230,255,.35)' : 'rgba(20,80,140,.3)';
-    g.beginPath(); g.arc(P(198)+Math.random()*(CANVAS-P(198)), Math.random()*CANVAS, 2+Math.random()*4, 0, Math.PI*2); g.fill();
+    g.fillStyle = wrng() < .5 ? 'rgba(180,230,255,.35)' : 'rgba(20,80,140,.3)';
+    g.beginPath(); g.arc(P(198)+wrng()*(CANVAS-P(198)), wrng()*CANVAS, 2+wrng()*4, 0, Math.PI*2); g.fill();
   }
-  g.fillStyle = '#9a6a35'; g.fillRect(P(198), P(-3), (255-198)*S, 6*S);          // pier planks
-  g.fillStyle = '#e9d9a0'; g.fillRect(P(ISLAND.x0), P(ISLAND.z0), (ISLAND.x1-ISLAND.x0)*S, (ISLAND.z1-ISLAND.z0)*S);
+  g.fillStyle = '#3d2a24'; g.fillRect(P(198), P(-3), (255-198)*S, 6*S);          // pier planks
+  g.fillStyle = '#5a4a68'; g.fillRect(P(ISLAND.x0), P(ISLAND.z0), (ISLAND.x1-ISLAND.x0)*S, (ISLAND.z1-ISLAND.z0)*S);
 }
 function paintGround(){
   const cv = document.createElement('canvas'); cv.width = CANVAS; cv.height = CANVAS;
   const g = cv.getContext('2d');
   const P = v => (v + HALF) * S;
-  g.fillStyle = '#5fa843'; g.fillRect(0,0,CANVAS,CANVAS);
+  g.fillStyle = '#25332c'; g.fillRect(0,0,CANVAS,CANVAS);
   for(let i=0;i<9000;i++){
-    g.fillStyle = Math.random()<.5 ? 'rgba(40,90,30,.22)' : 'rgba(170,220,110,.2)';
-    g.beginPath(); g.arc(Math.random()*1024, Math.random()*1024, 2+Math.random()*6, 0, Math.PI*2); g.fill();
+    g.fillStyle = wrng()<.5 ? 'rgba(20,50,50,.3)' : 'rgba(120,70,170,.18)';
+    g.beginPath(); g.arc(wrng()*1024, wrng()*1024, 2+wrng()*6, 0, Math.PI*2); g.fill();
   }
   for(const z of GRASS_ZONES){
     const gr = g.createRadialGradient(P(z.x),P(z.z),0,P(z.x),P(z.z),z.r*S);
-    gr.addColorStop(0,'rgba(25,80,20,.95)'); gr.addColorStop(1,'rgba(25,80,20,0)');
+    gr.addColorStop(0,'rgba(95,30,140,.95)'); gr.addColorStop(1,'rgba(95,30,140,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(P(z.x),P(z.z),z.r*S,0,Math.PI*2); g.fill();
   }
   paintRegions(g, P);
-  g.fillStyle = '#e6d59a';
+  g.fillStyle = '#4a3a58';
   g.fillRect(P(LAKE.x0-1.5), P(LAKE.z0-1.5), (LAKE.x1-LAKE.x0+3)*S, (LAKE.z1-LAKE.z0+3)*S);
-  g.fillStyle = '#3a8fd6';
+  g.fillStyle = '#2a1f6a';
   g.fillRect(P(LAKE.x0), P(LAKE.z0), (LAKE.x1-LAKE.x0)*S, (LAKE.z1-LAKE.z0)*S);
   g.lineCap = 'round';
   const stroke = (r, w, col) => { g.strokeStyle = col; g.lineWidth = w*S; g.beginPath();
     g.moveTo(P(r[0]),P(r[1])); g.lineTo(P(r[2]),P(r[3])); g.stroke(); };
-  for(const r of ROADS) stroke(r, 5.6, '#b58d4e');
-  for(const r of ROADS) stroke(r, 4, '#dcb878');
-  g.fillStyle = '#9a6a35'; g.fillRect(P(LAKE.x0), P(-3), (LAKE.x1-LAKE.x0)*S, 6*S);     // bridge planks
+  for(const r of ROADS) stroke(r, 5.6, '#2e2440');
+  for(const r of ROADS) stroke(r, 4, '#4a3a62');
+  g.fillStyle = '#3d2a24'; g.fillRect(P(LAKE.x0), P(-3), (LAKE.x1-LAKE.x0)*S, 6*S);     // bridge planks
   paintSea(g, P);
-  for(const t of [OAK, MIST, HARBOR]){ g.fillStyle = '#e0c28a'; g.beginPath(); g.arc(P(t.x),P(t.z),6*S,0,Math.PI*2); g.fill(); }
-  const fl = ['#ffffff','#ffe066','#ff8fb1','#c39bff'];
-  for(let i=0;i<2000;i++){ g.fillStyle = fl[i%4]; g.fillRect(Math.random()*CANVAS, Math.random()*CANVAS, 4, 4); }
+  for(const t of [HOME_TOWN, MIST, HARBOR]){ g.fillStyle = '#4e3f66'; g.beginPath(); g.arc(P(t.x),P(t.z),6*S,0,Math.PI*2); g.fill(); }
+  const fl = ['#ff3b5c','#b06cff','#7de3ff','#ffb347'];
+  for(let i=0;i<2000;i++){ g.fillStyle = fl[i%4]; g.fillRect(wrng()*CANVAS, wrng()*CANVAS, 4, 4); }
   for(const b of BUILDINGS){ g.fillStyle = hex(b.roof); g.fillRect(P(b.x-b.w/2), P(b.z-b.d/2), b.w*S, b.d*S); }
   return cv;
 }

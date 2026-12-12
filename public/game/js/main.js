@@ -24,16 +24,12 @@ function loop(){
   const dt = Math.min(clock.getDelta(), .05);
   updateAnims(dt);
   syncTouchUI();
+  if(typeof mpTick === 'function') mpTick(dt);
   const tSec = performance.now()/1000;
 
   if(bScene && bCam){
     const t = performance.now()/350;
-    if(bMon){
-      bMon.p.position.y = POS_P.y + Math.sin(t)*.07;
-      bMon.e.position.y = POS_E.y + Math.sin(t+2)*.07;
-      animFlame(bMon.p, tSec);
-      animFlame(bMon.e, tSec);
-    }
+    if(typeof tickBattleVisuals === 'function') tickBattleVisuals(t, tSec);
     bCam.position.lerp(camGoal, .08);
     if(shakeAmt > .002){
       bCam.position.x += (Math.random()-.5)*shakeAmt; bCam.position.y += (Math.random()-.5)*shakeAmt;
@@ -74,13 +70,7 @@ function loop(){
   while(d < -Math.PI) d += Math.PI*2;
   player.mesh.rotation.y += d*.2;
 
-  if(follower){
-    const target = new THREE.Vector3(px, 0, pz).sub(player.face.clone().multiplyScalar(2));
-    follower.position.lerp(target, .06);
-    follower.position.y = W.heightAt(follower.position.x, follower.position.z) + (moved>0 ? Math.abs(Math.sin(performance.now()/110))*.3 : .08);
-    follower.rotation.y = player.mesh.rotation.y;
-    animFlame(follower, tSec);
-  }
+
 
   if(introActive){
     introT += dt;
@@ -98,10 +88,10 @@ function loop(){
   if(typeof tickClock==='function') tickClock(dt);
   if(typeof GS!=='undefined' && GS.dayNight && W.scene && W.scene.fog){
     const night = (typeof isNight==='function') && isNight();
-    const fogCol = night ? 0x0f1a33 : 0x87ceeb;
+    const fogCol = night ? 0x07040f : 0x1a0f33;
     W.scene.background.setHex(fogCol);
     W.scene.fog.color.setHex(fogCol);
-    if(renderer) renderer.toneMappingExposure = night ? 0.75 : 1.15;
+    if(renderer) renderer.toneMappingExposure = night ? 0.8 : 1.05;
   }
 
   if(gameOn && !dialogOpen && !menuOpen && !transitioning && !preBattleOpen){
@@ -167,9 +157,9 @@ function makeSparkles(parent, n){
 }
 function showIntroCard(){
   const c = $('introCard');
-  c.innerHTML = '<div class="ic"><div class="ic-title"></div><div class="ic-sub">A journey begins...</div></div>';
+  c.innerHTML = '<div class="ic"><div class="ic-title"></div><div class="ic-sub">The darkness stirs...</div></div>';
   const t = c.querySelector('.ic-title');
-  'POKÉLANDS'.split('').forEach((ch,i)=>{
+  'MONSTERLANDS'.split('').forEach((ch,i)=>{
     const s = document.createElement('span');
     s.textContent = ch;
     s.style.animationDelay = (0.15 + i*0.09) + 's';
@@ -189,9 +179,9 @@ function playIntro(){
   setTimeout(()=>{
     introActive = false;
     $('lbTop').classList.remove('on'); $('lbBot').classList.remove('on');
-    openDialog(['Welcome to PokéLands!',
-                'Professor Oak needs your help. Explore the land, talk to people with the ! mark, and walk into doors to enter buildings.',
-                'Wild Pokémon hide in tall grass. Watch out when you walk through it! Nurse Mai outside the Poké Center heals for free.']);
+    openDialog(['Welcome to Monsterlands!',
+                'Warden Elara needs your help. Explore the land, talk to people with the ! mark, and walk into doors to enter buildings.',
+                'Wild monsters hide in tall grass. Watch out when you walk through it! Healer Sable outside the Heal House heals for free.']);
   }, INTRO_DUR*1000 + 300);
 }
 function showTitleMain(){

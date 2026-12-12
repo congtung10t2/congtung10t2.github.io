@@ -2,9 +2,9 @@
 const beaten = new Set();
 
 const SIDE_QUESTS = [
-  { id:'catch3', name:'Bug Study', desc:'Catch 3 Pokémon species.', check:()=>Object.keys(GS.dexCaught||{}).length>=3, reward:()=>{ addMoney(200); bag.ball+=3; } },
+  { id:'catch3', name:'Field Study', desc:'Catch 3 monster species.', check:()=>Object.keys(GS.dexCaught||{}).length>=3, reward:()=>{ addMoney(200); bag.ball+=3; } },
   { id:'herbs', name:'Herb Delivery', desc:'Find the hidden Super Potion in the forest (pickup).', check:()=>!!GS.flags.herbFound, reward:()=>{ addMoney(150); bag.superPotion+=1; } },
-  { id:'cave', name:'Cave Explorer', desc:'Reach Dark Cave and beat Guardian Rex.', check:()=>beaten.has('guardian'), reward:()=>{ addMoney(400); bag.superPotion+=2; } },
+  { id:'cave', name:'Cave Explorer', desc:'Reach Dark Cave and beat Warden Rex.', check:()=>beaten.has('guardian'), reward:()=>{ addMoney(400); bag.superPotion+=2; } },
 ];
 function ensureSideQuests(){
   GS.sideQuests = GS.sideQuests || {};
@@ -41,7 +41,7 @@ function refreshQuest(){
     '<br><br><b>QUESTS</b><br>' + qLines +
     `<br><br><b>TRAINER</b><br>$${GS.money||0} | Dex ${dex.caught}/${dex.total}` +
     `<br>${(GS.dayNight? (isNight()?'Night':'Day') : 'Day')} ${gameClockStr?gameClockStr():''} | ${GS.difficulty||'normal'}` +
-    '<br>Bag: P x' + bag.potion + ' | SP x' + bag.superPotion + ' | Ball x' + bag.ball;
+    '<br>Bag: P x' + bag.potion + ' | SP x' + bag.superPotion + ' | Gem x' + bag.ball;
   if(typeof scheduleSave==='function') scheduleSave(800);
 }
 function trainerReward(id){
@@ -67,7 +67,7 @@ function startTrainerBattle(key){
   startBattle(trainer.team[0], trainer);
 }
 (function(){
-  const KEY = 'pokelands-quest-collapsed';
+  const KEY = 'monsterlands-quest-collapsed';
   const panel = $('quest'), btn = $('questToggle');
   if(!panel || !btn) return;
   function apply(collapsed){

@@ -30,7 +30,7 @@ function nearestNPC(){
     const d = Math.hypot(n.x-player.pos.x, n.z-player.pos.z);
     if(d < n.talkR && d < bd){ bd = d; best = n; }
   }
-  return best;
+  return best || (typeof mpNearestRemote === 'function' ? mpNearestRemote() : null);
 }
 function talkTo(n){
   if(n.shop){
@@ -40,7 +40,7 @@ function talkTo(n){
     if(n.cooldown){
       const left = n.lastHeal ? n.cooldown - (performance.now() - n.lastHeal) : 0;
       if(left > 0){
-        return openDialog([`Your Pokémon are still resting. Come back in ${Math.ceil(left/1000)} seconds!`]);
+        return openDialog([`Your monsters are still resting. Come back in ${Math.ceil(left/1000)} seconds!`]);
       }
       n.lastHeal = performance.now();
     }
@@ -48,7 +48,7 @@ function talkTo(n){
       team.forEach(m => { m.hp = m.maxHp; m.status=null; m.sleepTurns=0; });
       renderTeam();
       if(typeof scheduleSave==='function') scheduleSave(0);
-      openDialog(['Your Pokémon are fully healed!','We hope to see you again!']);
+      openDialog(['Your monsters are fully healed!','We hope to see you again!']);
     });
     return;
   }
@@ -64,5 +64,6 @@ function onInteract(){
   if(dialogOpen){ advanceDialog(); return; }
   if(!gameOn || inBattle || preBattleOpen || transitioning) return;
   const n = nearestNPC();
+  if(n && n.mpRemote){ if(typeof mpChallenge === 'function') mpChallenge(n); return; }
   if(n) talkTo(n);
 }

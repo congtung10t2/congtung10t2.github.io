@@ -1,4 +1,4 @@
-// ================= POKÉ MENU (V): bag + party stats, out of battle =================
+// ================= FIELD MENU (V): bag + party stats, out of battle =================
 let menuOpen = false, menuTab = 'bag', menuUseItem = null, menuMsg = '';
 function toggleMenu(){
   if(menuOpen) return closeMenu();
@@ -11,7 +11,7 @@ function toggleMenu(){
 function closeMenu(){ menuOpen = false; $('menuPanel').style.display = 'none'; }
 // estimated damage of a move at a level, before the random roll and type multiplier
 const statDmg = (power, lvl) => Math.floor(power * (1 + .08*lvl) * DMG_SCALE);
-function pokeCard(m){
+function monCard(m){
   ensureMonFields(m);
   const pic = PORTRAITS[m.sp.id] ? `<img src="${PORTRAITS[m.sp.id]}">` : '';
   const pct = Math.max(0, m.hp/m.maxHp*100);
@@ -32,21 +32,21 @@ function renderMenu(){
   let body = '';
   if(menuTab === 'bag'){
     if(menuUseItem){
-      body = `<p>Use ${ITEMS[menuUseItem].name} on which Pokémon?</p>` +
-        team.map((m,i)=> pokeCard(m) + `<button class="mbtn" onclick="menuUseOn(${i})">Use on ${m.name}</button>`).join('') +
+      body = `<p>Use ${ITEMS[menuUseItem].name} on which monster?</p>` +
+        team.map((m,i)=> monCard(m) + `<button class="mbtn" onclick="menuUseOn(${i})">Use on ${m.name}</button>`).join('') +
         `<button class="mbtn" onclick="menuUseItem=null;menuMsg='';renderMenu()">◀ BACK</button>`;
     } else {
       const row = (id, desc) => `<button class="mbtn" ${bag[id] > 0 ? '' : 'disabled'} onclick="menuPickItem('${id}')">
         ${ITEMS[id].name} x${bag[id]}<small> &nbsp;${desc}</small></button>`;
       body = row('potion', 'Heals 60 HP') + row('superPotion', 'Heals 140 HP') +
         row('antidote','Cures poison') + row('awaken','Wakes sleep') + row('paralyzeHeal','Cures paralysis') +
-        `<button class="mbtn" disabled>Poké Ball x${bag.ball}<small> &nbsp;Only used in battle to catch wild Pokémon</small></button>`;
+        `<button class="mbtn" disabled>Soul Gem x${bag.ball}<small> &nbsp;Only used in battle to catch wild monsters</small></button>`;
     }
   } else if(menuTab === 'party'){
-    body = team.map(pokeCard).join('') || '<p>No Pokémon yet.</p>';
+    body = team.map(monCard).join('') || '<p>No monsters yet.</p>';
   } else if(menuTab === 'dex'){
     const dc = dexCount();
-    body = `<p>Pokédex: ${dc.caught}/${dc.total} caught (${dc.seen} seen)</p>` +
+    body = `<p>Field Guide: ${dc.caught}/${dc.total} caught (${dc.seen} seen)</p>` +
       SPECIES.filter(s=>!EVOS[s.id] || s.base).map(s=>{
         const seen = GS.dexSeen[s.id], caught = GS.dexCaught[s.id];
         const name = (seen||caught) ? s.name : '???';
@@ -74,8 +74,8 @@ function renderMenu(){
     body = list.length ? list.map(a=>`<div class="pCard"><div class="pInfo"><b>${a.name}</b><div>${a.desc}</div></div></div>`).join('') : '<p>No achievements yet.</p>';
   }
 
-  $('menuPanel').innerHTML = `<h3>POKÉ MENU <span style="font-size:9px;opacity:.7"> $${GS.money||0}</span></h3>
-    <div class="menuGrid">${tab('bag','BAG')}${tab('party','POKÉMON')}${tab('dex','POKÉDEX')}${tab('quests','QUESTS')}${tab('options','OPTIONS')}${tab('achievements','AWARDS')}</div>
+  $('menuPanel').innerHTML = `<h3>FIELD MENU <span style="font-size:9px;opacity:.7"> $${GS.money||0}</span></h3>
+    <div class="menuGrid">${tab('bag','BAG')}${tab('party','MONSTERS')}${tab('dex','FIELD GUIDE')}${tab('quests','QUESTS')}${tab('options','OPTIONS')}${tab('achievements','AWARDS')}</div>
     ${menuMsg ? `<p class="menuMsg">${menuMsg}</p>` : ''}
     <div>${body}</div>
     <button class="mbtn wide" onclick="closeMenu()">◀ CLOSE</button>
@@ -94,8 +94,8 @@ function openShopMenu(){
 }
 function renderShopMenu(){
   const row = (id, label) => `<button class="mbtn" ${(GS.money < ITEMS[id].price)?'disabled':''} onclick="shopBuy('${id}')">${label} - $${ITEMS[id].price}<small>You have x${bag[id]||0} | $${GS.money}</small></button>`;
-  $('menuPanel').innerHTML = `<h3>POKÉ MART <span style="font-size:9px;opacity:.7">$${GS.money}</span></h3>
-    <div>${row('potion','Potion (heal 60)')}${row('superPotion','Super Potion (heal 140)')}${row('ball','Poké Ball')}${row('antidote','Antidote')}${row('awaken','Awakening')}${row('paralyzeHeal','Paralyze Heal')}</div>
+  $('menuPanel').innerHTML = `<h3>SUPPLY DEPOT <span style="font-size:9px;opacity:.7">$${GS.money}</span></h3>
+    <div>${row('potion','Potion (heal 60)')}${row('superPotion','Super Potion (heal 140)')}${row('ball','Soul Gem')}${row('antidote','Antidote')}${row('awaken','Awakening')}${row('paralyzeHeal','Paralyze Heal')}</div>
     ${menuMsg?`<p class="menuMsg">${menuMsg}</p>`:''}
     <button class="mbtn wide" onclick="closeMenu()">◀ CLOSE</button>`;
 }

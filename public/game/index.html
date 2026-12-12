@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>PokéLands 3D — Adventure</title>
+<title>Monsterlands 3D — Adventure</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -12,12 +12,16 @@
 <body>
 
 <div id="title">
-  <h1>POKÉLANDS 3D</h1>
-  <p class="sub">An adventure across the land</p>
+  <h1>MONSTERLANDS 3D</h1>
+  <p class="sub">Wizards, ghosts &amp; devils await</p>
 
   <div id="titleMain">
     <button id="continueBtn" class="titleBtn" style="display:none">CONTINUE</button>
     <button id="newGameBtn" class="titleBtn secondary">NEW GAME</button>
+    <div id="mpPane" style="margin-top:14px">
+      <input id="mpName" maxlength="12" placeholder="Trainer name" style="font-family:inherit;font-size:12px;padding:8px;text-align:center;width:170px">
+      <button id="mpToggle" class="titleBtn ghost">MULTIPLAYER: OFF</button>
+    </div>
   </div>
 
   <div id="newGamePane" style="display:none">
@@ -35,7 +39,6 @@
     <button id="backTitleBtn" class="titleBtn ghost">BACK</button>
   </div>
 
-  <p class="credit">Fan-made demo. Pokémon and all related names are trademarks of<br>Nintendo / Game Freak. This project is not affiliated with them.</p>
 </div>
 
 <div id="hud" class="cbox">
@@ -52,13 +55,13 @@
 </div>
 <div id="zone"></div>
 <canvas id="mini" width="170" height="170"></canvas>
-<div id="controls" class="cbox">WASD / Arrows move &nbsp;•&nbsp; E talk &nbsp;•&nbsp; V bag &amp; Pokémon &nbsp;•&nbsp; walk into doors to enter</div>
+<div id="controls" class="cbox">WASD / Arrows move &nbsp;•&nbsp; E talk &nbsp;•&nbsp; V bag &amp; monsters &nbsp;•&nbsp; walk into doors to enter</div>
 <div id="prompt" class="cbox"></div>
 <div id="dlg" class="cbox"><span id="dlgText"></span></div>
 <div id="menuPanel" class="cbox"></div>
 <div id="preBattle"></div>
 <div id="touchStick"><div id="stickKnob"></div></div>
-  <button id="touchMenuBtn" aria-label="Bag and Poké menu">
+  <button id="touchMenuBtn" aria-label="Bag and field menu">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M8 7V5.5a4 4 0 0 1 8 0V7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       <rect x="4" y="6.5" width="16" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>
@@ -74,17 +77,15 @@
 <div id="vsIntro">VS</div>
 
 <div id="enemyBox" class="cbox">
-  <div class="brow"><b id="eName"></b><span class="blv" id="eLvl"></span></div>
-  <span id="eType"></span>
-  <div class="hpbar"><div class="hpfill" id="eHp"></div></div>
-  <div class="hptxt" id="eHpTxt"></div>
+  <div class="rosterTitle" id="eRosterTitle">ENEMY</div>
+  <div id="eMasterBar"></div>
+  <div id="eTeamBars" class="rosterList"></div>
 </div>
 
 <div id="playerBox" class="cbox">
-  <div class="brow"><b id="pName"></b><span class="blv" id="pLvl"></span></div>
-  <span id="pType"></span>
-  <div class="hpbar"><div class="hpfill" id="pHp"></div></div>
-  <div class="hptxt" id="pHpTxt"></div>
+  <div class="rosterTitle" id="pRosterTitle">YOUR TEAM</div>
+  <div id="pMasterBar"></div>
+  <div id="pTeamBars" class="rosterList"></div>
 </div>
 
 <div id="battleBottom">
@@ -93,18 +94,19 @@
     <div id="mainMenu" class="menuGrid">
       <button class="mbtn" id="fightBtn">FIGHT</button>
       <button class="mbtn" id="bagBtn">BAG</button>
-      <button class="mbtn" id="switchBtn">POKéMON</button>
-      <button class="mbtn" id="runBtn">RUN</button>
+      <button class="mbtn wide" id="runBtn">RUN</button>
     </div>
     <div id="moveMenu" class="menuGrid" style="display:none"></div>
     <div id="bagMenu" class="menuGrid" style="display:none"></div>
-    <div id="partyMenu" class="menuGrid" style="display:none"></div>
+    <div id="targetMenu" class="menuGrid" style="display:none"></div>
+    <div id="masterMenu" class="menuGrid" style="display:none"></div>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/data.js"></script>
+<script src="js/battle-core.js"></script>
 <script src="js/systems.js"></script>
 <script src="js/world-data.js"></script>
 <script src="js/terrain.js"></script>
@@ -121,6 +123,8 @@
 <script src="js/prebattle.js"></script>
 <script src="js/touch.js"></script>
 <script src="js/save.js"></script>
+<script src="js/net.js"></script>
+<script src="js/mpbattle.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

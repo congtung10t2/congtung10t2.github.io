@@ -43,19 +43,20 @@ function gainXp(mon, amount){
 }
 
 const EVOS = {
-  pikachu:   { at:16, to:'raichu' },
-  charmander:{ at:16, to:'charmeleon' },
-  squirtle:  { at:16, to:'wartortle' },
-  bulbasaur: { at:16, to:'ivysaur' },
-  rattata:   { at:14, to:'raticate' },
-  pidgey:    { at:14, to:'pidgeotto' },
-  magikarp:  { at:15, to:'gyarados' },
-  oddish:    { at:16, to:'gloom' },
-  psyduck:   { at:16, to:'golduck' },
-  vulpix:    { at:16, to:'ninetales' },
-  sandshrew: { at:16, to:'sandslash' },
-  diglett:   { at:16, to:'dugtrio' },
-  magnemite: { at:16, to:'magneton' },
+  sparkit:   { at:16, to:'arcanox' },
+  emberpup:{ at:16, to:'pyreclaw' },
+  tidling:  { at:16, to:'tideback' },
+  sporeling: { at:16, to:'verdantyr' },
+  scamper:   { at:14, to:'gritfang' },
+  flitwing:    { at:14, to:'galewing' },
+  fizzlefin:  { at:15, to:'krakenjaw' },
+  mosskin:    { at:16, to:'bloomshade' },
+  mireling:   { at:16, to:'mirelisk' },
+  emberfox:    { at:16, to:'solflame' },
+  dunepaw: { at:16, to:'cragspine' },
+  muddling:   { at:16, to:'deepdelver' },
+  orbiter: { at:16, to:'stormcore' },
+  devilghost: { at:18, to:'archghost' },
 };
 function maybeEvolve(mon){
   const e = EVOS[mon.sp.id];
@@ -68,7 +69,7 @@ function maybeEvolve(mon){
   const base = mon.moves && mon.moves[0] ? [mon.moves[0]] : [{n:'Tackle',p:40,pp:35,ppMax:35,fx:'tackle'}];
   mon.moves = base.concat(TYPES[ns.type].moves.map(m=>({n:m.n, p:m.p, pp:m.pp, ppMax:m.pp, fx:m.fx, acc:(m.acc||100), status:m.status||null })));
   GS.dexSeen[ns.id]=true; GS.dexCaught[ns.id]=true;
-  unlockAch('evolve','Evolution!', 'Evolve a Pokémon.');
+  unlockAch('evolve','Evolution!', 'Evolve a monster.');
   return { from:oldName, to:ns.name };
 }
 
@@ -82,7 +83,7 @@ function ensureMonFields(m){
 }
 
 function markSeen(id){ GS.dexSeen[id]=true; }
-function markCaught(id){ GS.dexSeen[id]=true; GS.dexCaught[id]=true; unlockAch('catch1','First Catch','Catch a Pokémon.'); if(Object.keys(GS.dexCaught).length>=5) unlockAch('catch5','Collector','Catch 5 species.'); if(typeof scheduleSave==='function') scheduleSave(400); }
+function markCaught(id){ GS.dexSeen[id]=true; GS.dexCaught[id]=true; unlockAch('catch1','First Catch','Catch a monster.'); if(Object.keys(GS.dexCaught).length>=5) unlockAch('catch5','Collector','Catch 5 species.'); if(typeof scheduleSave==='function') scheduleSave(400); }
 function dexCount(){ return { seen:Object.keys(GS.dexSeen).length, caught:Object.keys(GS.dexCaught).length, total:SPECIES.length }; }
 
 function unlockAch(id, name, desc){

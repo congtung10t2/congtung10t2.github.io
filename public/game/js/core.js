@@ -11,7 +11,13 @@ const keys = {};
 const $ = id => document.getElementById(id);
 
 const _mats = {};
-function lam(c){ return _mats[c] || (_mats[c] = new THREE.MeshLambertMaterial({ color:c })); }
+// dark-monster palette: shade every world color toward a murky violet
+function darkTint(c){
+  const r=(c>>16)&255, g=(c>>8)&255, b=c&255, k=.5;
+  const R=Math.min(255,Math.round(r*k+26)), G=Math.min(255,Math.round(g*k*.9+14)), B=Math.min(255,Math.round(b*k+40));
+  return (R<<16)|(G<<8)|B;
+}
+function lam(c){ c = darkTint(c); return _mats[c] || (_mats[c] = new THREE.MeshLambertMaterial({ color:c })); }
 const GEO = {
   trunk: new THREE.CylinderGeometry(.35,.5,2.2,7),
   cone: [2.2,1.65,1.1].map(r => new THREE.ConeGeometry(r,1.8,8)),

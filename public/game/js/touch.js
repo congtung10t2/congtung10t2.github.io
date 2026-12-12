@@ -8,7 +8,7 @@ let tapT = 0, tapX = 0, tapY = 0, dragMoved = false, lastTapT = 0, lastTapX = 0,
 
 function defaultControl(){
   try{
-    const saved = localStorage.getItem('pokelands-control');
+    const saved = localStorage.getItem('monsterlands-control');
     if(saved === 'touch' || saved === 'keyboard') return saved;
   }catch(e){}
   return (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0) ? 'touch' : 'keyboard';
@@ -37,7 +37,7 @@ function applyControlMode(){
 }
 window.pickControl = function(mode){
   chosenControl = mode === 'touch' ? 'touch' : 'keyboard';
-  try{ localStorage.setItem('pokelands-control', chosenControl); }catch(e){}
+  try{ localStorage.setItem('monsterlands-control', chosenControl); }catch(e){}
   renderControls();
   applyControlMode();
 };
